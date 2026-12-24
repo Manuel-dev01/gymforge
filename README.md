@@ -157,6 +157,13 @@ gymforge export hf STATE --out DIR        # a Hugging Face dataset of tasks (par
 
 `STATE` is a validator's state, which exports what it accepted, or a folder such as `envs`. The dataset has a `sealed` split without answers or seeds, because a seed is enough to regenerate the answer. Nothing is uploaded.
 
+The same environments also load as a taskset in Prime Intellect's [`verifiers`](https://github.com/PrimeIntellect-ai/verifiers) 0.5 (Linux or macOS), whose own check confirms each reference answer:
+
+```bash
+pip install -e '.[verifiers]'
+vf-validate gymforge-taskset --taskset.packages envs --runtime.type subprocess
+```
+
 ## Patron bounties
 
 [`PatronBounty.sol`](contracts/src/PatronBounty.sol) lets anyone lock TAO for an environment with a given skill and minimum score. A majority of a fixed group of validators names the winner, the Smith is paid, and 5% goes to the treasury. A bounty nobody wins returns to the patron. Nobody can pause, change or drain the contract. **Not deployed yet**; `scripts/bounty.sh demo` plays a whole bounty on a local EVM chain.
@@ -181,7 +188,7 @@ gymforge dashboard --state DIR --out site     # a static page: pool, emission, n
 | `gymforge/neurons` | Validator, Smith miner and Breaker miner |
 | `gymforge/agents` | Reference Smith agent and its skill briefs |
 | `gymforge/audit` | Recomputing a validator's verdicts and weights |
-| `gymforge/export` | Dashboard, OpenEnv server, Hugging Face dataset |
+| `gymforge/export`, `gymforge_taskset` | Dashboard, OpenEnv server, Hugging Face dataset, `verifiers` taskset |
 | `contracts` | Patron bounty contract and its Foundry tests |
 | `deploy` | Fleet file, systemd unit, runbook |
 | `envs`, `adversaries`, `attacks` | Honest environments, dishonest ones, and Breaker programs |

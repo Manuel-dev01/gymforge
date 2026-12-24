@@ -47,10 +47,11 @@ def test_tasks_are_reproducible_and_keep_the_answer_out_of_the_prompt():
 
 def test_scoring_and_validation():
     from verifiers.v1.graph import MessageNode
-    from verifiers.v1.trace import TraceTask
+    from verifiers.v1.configs.agent import AgentConfig
+    from verifiers.v1.trace import AgentInfo, TraceTask
 
     async def reward(task, reply):
-        trace = vf.Trace(task=TraceTask.from_task(task), nodes=[
+        trace = vf.Trace(task=TraceTask.from_task(task), agent=AgentInfo(config=AgentConfig()), nodes=[
             MessageNode(parent=None, message=vf.UserMessage(content=task.data.prompt)),
             MessageNode(parent=0, message=vf.AssistantMessage(content=reply), sampled=True),
         ])
@@ -61,5 +62,5 @@ def test_scoring_and_validation():
     for task in tasks():
         episodes, raw = task._task()
         assert asyncio.run(task.validate(None))
-        assert asyncio.run(reward(task, "Let me see.\n" + episodes.reference(raw))) == 1.0
+        assert asyncio.run(reward(task, "Let me see.\nAnswer: " + episodes.reference(raw))) == 1.0
         assert asyncio.run(reward(task, "Answer: I give up")) == 0.0

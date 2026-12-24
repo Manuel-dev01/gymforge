@@ -1,9 +1,9 @@
 """Gymforge environments as a taskset for Prime Intellect's `verifiers` (0.5, the v1 API).
 
-    vf-validate gymforge-taskset --env.taskset.packages envs      # ground truth, no model
-    vf-run gymforge-taskset --env.taskset.packages envs ...       # evaluate a model
+    vf-validate gymforge-taskset --taskset.packages envs --runtime.type subprocess   # no model
+    vf-run gymforge-taskset --env.taskset.packages envs ...                          # evaluate a model
 
-Works with prime-rl as well, since that selects tasks through the same taskset.
+Needs Linux or macOS. prime-rl should load it the same way, but that hasn't been tried.
 """
 
 from __future__ import annotations
