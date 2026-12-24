@@ -21,7 +21,7 @@ from gymforge.assay.pipeline import assay
 from gymforge.chain import seeds as drand
 from gymforge.chain.client import Chain, Submission
 from gymforge.ep.loader import canonical_tar, load_tar, package_hash
-from gymforge.ep.spec import EPError
+from gymforge.ep.spec import EPError, Package
 from gymforge.neurons.fetch import FetchError, fetch_package
 from gymforge.sandbox.base import Runner
 
@@ -54,10 +54,11 @@ class Validator:
         cfg: dict[str, Any] | None = None,
         fetch: Callable[[str], bytes] = fetch_package,
         beacon: Callable[[int], bytes] = drand.fetch_signature,
+        concurrency: int = 3,
     ):
         self.chain, self.wallet, self.runner = chain, wallet, runner
         self.cfg = cfg or load_config()
-        self.fetch, self.beacon = fetch, beacon
+        self.fetch, self.beacon, self.concurrency = fetch, beacon, concurrency
         self.dir = Path(state_dir)
         (self.dir / "reports").mkdir(parents=True, exist_ok=True)
         self.records: dict[str, EPRecord] = {}
@@ -100,8 +101,8 @@ class Validator:
         rec.status, rec.reasons, rec.q = "rejected", [reason], 0.0
         log.info("REJECT %s %s", rec.name or rec.ep_hash[:12], reason)
 
-    def evaluate(self, sub: Submission) -> EPRecord:
-        """Assay one submission. DrandUnavailable/SandboxError mean "try later"."""
+    def admit(self, sub: Submission) -> Package | None:
+        """Fetch and identify a package; None if it was rejected or is unreachable."""
         rec = self.records.setdefault(
             sub.ep_hash, EPRecord(sub.ep_hash, sub.hotkey, sub.commit_block, sub.url)
         )
@@ -113,23 +114,30 @@ class Validator:
             log.info("fetch %s failed (%s/%s): %s", sub.ep_hash[:12], rec.fetch_attempts, MAX_FETCH_ATTEMPTS, exc)
             if rec.fetch_attempts >= MAX_FETCH_ATTEMPTS:
                 self._reject(rec, f"fetch:{exc}")
-            return rec
+            return None
         except EPError as exc:
             self._reject(rec, f"package:{exc.code}")
-            return rec
+            return None
         if package_hash(package, sub.hotkey).hex() != sub.ep_hash:
             self._reject(rec, "hash_mismatch")
-            return rec
+            return None
         rec.name = package.manifest.name
         rec.content_id = sha256(canonical_tar(package)).hexdigest()
-        for other in self.records.values():
-            if (
-                other.content_id == rec.content_id
-                and other.ep_hash != rec.ep_hash
-                and (other.commit_block, other.ep_hash) < (rec.commit_block, rec.ep_hash)
-            ):
-                self._reject(rec, f"duplicate_of:{other.ep_hash[:16]}")
-                return rec
+        return package
+
+    def _original_of(self, rec: EPRecord) -> EPRecord | None:
+        """The earliest-committed identical package, if it is not ``rec`` itself."""
+        same = [r for r in self.records.values() if r.content_id == rec.content_id]
+        first = min(same, key=lambda r: (r.commit_block, r.ep_hash))
+        return None if first is rec else first
+
+    def evaluate(self, sub: Submission, package: Package) -> None:
+        """Assay one admitted package. DrandUnavailable/SandboxError mean "try later"."""
+        rec = self.records[sub.ep_hash]
+        original = self._original_of(rec)
+        if original is not None:
+            self._reject(rec, f"duplicate_of:{original.ep_hash[:16]}")
+            return
         rnd = drand.evaluation_round(sub.commit_time, self.cfg["seeds"]["delay_s"])
         report = assay(
             package,
@@ -144,7 +152,6 @@ class Validator:
         self._write(self.dir / "reports" / f"{sub.ep_hash}.json", report.to_json())
         rec.status, rec.reasons, rec.q = report.verdict, list(report.reasons), report.q or 0.0
         log.info("%s %s q=%.3f %s", report.verdict.upper(), rec.name, rec.q, rec.reasons[:4])
-        return rec
 
     # -- weights -------------------------------------------------------------
 
@@ -163,11 +170,19 @@ class Validator:
 
     async def step(self, set_weights: bool = True) -> dict[int, float]:
         settled = {h for h, r in self.records.items() if r.status != "pending"}
-        for sub in await self.chain.submissions(skip=settled):
-            try:
-                await asyncio.to_thread(self.evaluate, sub)
-            except drand.DrandUnavailable as exc:
-                log.warning("beacon unavailable, retrying next step: %s", exc)
+        subs = await self.chain.submissions(skip=settled)
+        # Identify everything first, so a copy is recognised whatever order it is seen in.
+        packages = [await asyncio.to_thread(self.admit, sub) for sub in subs]
+        slots = asyncio.Semaphore(self.concurrency)
+
+        async def assess(sub: Submission, package: Package) -> None:
+            async with slots:
+                try:
+                    await asyncio.to_thread(self.evaluate, sub, package)
+                except drand.DrandUnavailable as exc:
+                    log.warning("beacon unavailable, retrying next step: %s", exc)
+
+        await asyncio.gather(*(assess(s, p) for s, p in zip(subs, packages) if p is not None))
         weights = await self.smith_weights()
         if set_weights and weights:
             extrinsic = await self.chain.set_weights(self.wallet, 0, weights)
