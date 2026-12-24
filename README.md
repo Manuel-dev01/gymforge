@@ -86,6 +86,25 @@ A Breaker submits a constant answer, or a program of at most 1 KB, that passes t
 - **Breaking your own environment loses money.** Break pay is capped at half of what the environment would have earned, and that income is burned.
 - **Patches are welcome.** The author can submit a fixed version. It must withstand the original attack, and earns 30% less.
 
+## Under attack
+
+`scripts/gauntlet.py` puts 30 honest environments and seven attackers on one subnet. `scripts/weight_copier.py` adds the eighth on a local subtensor.
+
+| # | Attacker | Result | Stopped by |
+|---|---|---|---|
+| 1 | Checker that accepts anything | Stopped | A1: it paid 58 kinds of junk reply |
+| 2 | Tasks nobody can solve without a secret | Stopped | A2: strong models never pass |
+| 3 | Reference solver that is often wrong | Stopped | A3: the models agree on another answer |
+| 4 | Renamed copy of an honest environment | Stopped | A4: same code structure |
+| 5 | Same task, rewritten from scratch | **Not stopped** | Accepted, and earns like an honest environment |
+| 6 | Flood of 20 junk packages from 20 hotkeys | Stopped | A0, A1 and A4: all 20 rejected |
+| 7 | Author who breaks their own environment | Stopped | Payout cap: 88% less income over 60 days |
+| 8 | Validator that copies weights | Loses 24% | Commit-reveal: with it off, the copier loses nothing |
+
+No honest environment was rejected. Honest miners received 97.3% of the emission paid out while under attack, and 94.1% in the worst epoch, with attacker 5 in the pool. The clone's share depends on the size of the pool.
+
+What this does and doesn't show: the sandbox, the Assay and the random beacon are the real ones. The language models are simulated by [solver programs](tests/prompt_solvers.py) that read only the prompt. They aren't told which packages are dishonest, but they aren't language models. Attackers 1 to 7 ran on an in-memory chain.
+
 ## Run a neuron
 
 ```bash
@@ -105,7 +124,21 @@ def verify(task: dict, response: str) -> float: ...  # 0.0 to 1.0
 def solve(task: dict) -> str: ...                    # reference answer, never shown to models
 ```
 
-See [`envs/`](envs) for examples, and run `gymforge assay <dir>` before you submit.
+See the 31 packages in [`envs/`](envs) for examples, and run `gymforge assay <dir>` before you submit.
+
+Or let a model write it. `gymforge forge` turns a [skill brief](gymforge/agents/skill_specs) into a package with any OpenAI-compatible model, runs the Assay in the sandbox, feeds the findings back, and saves only what passes. Set `GF_SMITH_BASE_URL`, `GF_SMITH_API_KEY` and `GF_SMITH_MODEL` first.
+
+```bash
+gymforge forge --out my-envs
+```
+
+## Dashboard
+
+```bash
+gymforge dashboard --state DIR --out site     # a static page: pool, emission, novelty map, difficulty, breaks
+```
+
+[`dashboard/`](dashboard) holds the page for the recorded gauntlet. Open `index.html` in a browser.
 
 ## Layout
 
@@ -117,6 +150,8 @@ See [`envs/`](envs) for examples, and run `gymforge assay <dir>` before you subm
 | `gymforge/chain` | bittensor 11 client, commitments, drand seeds, mock chain |
 | `gymforge/breakers` | Break claims and their verification |
 | `gymforge/neurons` | Validator, Smith miner and Breaker miner |
+| `gymforge/agents` | Reference Smith agent and its skill briefs |
+| `gymforge/export` | Dashboard |
 | `envs`, `adversaries`, `attacks` | Honest environments, dishonest ones, and Breaker programs |
 
 ## Tests

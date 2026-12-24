@@ -8,7 +8,8 @@ SIMULATED: its members answer with the independent solvers of tests/prompt_solve
 which read nothing but the prompt, and err more often on harder levels. Nobody tells
 them which EPs are dishonest, but they are not language models.
 
---netuid N runs the same story on a localnet subnet made by scripts/localnet_setup.py.
+--localnet runs the same story on a fresh subnet of a local subtensor
+(scripts/localnet_up.sh), in real time.
 Attacker 8 (weight copying) needs a chain with Yuma consensus: scripts/weight_copier.py.
 
 Writes gauntlet.json (timeline and outcomes, read by the dashboard) next to the
@@ -37,6 +38,7 @@ import prompt_solvers  # noqa: E402
 from adversaries import self_breaker, sybil_flooder  # noqa: E402
 from gymforge.assay.config import load_config  # noqa: E402
 from gymforge.assay.score import BURN  # noqa: E402
+from gymforge.chain.client import NoValidatorPermit  # noqa: E402
 from gymforge.chain.mock import MockChain, mock_wallet  # noqa: E402
 from gymforge.neurons.fetch import fetch_package  # noqa: E402
 from gymforge.neurons.smith_miner import DirPublisher, submit  # noqa: E402
@@ -100,8 +102,12 @@ class Gauntlet:
     async def epoch(self, label: str) -> dict[str, float]:
         """Assess what was submitted, pay, record who got what, and let an epoch pass."""
         val, started = self.validator, time.time()
-        for _ in range(3):  # an outage leaves an item pending
-            await val.step()
+        for _ in range(30):  # an outage leaves an item pending
+            try:
+                await val.step()
+            except NoValidatorPermit:  # handed out at the next epoch of a new subnet
+                await asyncio.sleep(3)
+                continue
             if all(r.status != "pending" for r in [*val.records.values(), *val.breaks.values()]):
                 break
         point = val.history[-1]
@@ -199,12 +205,15 @@ def show(result: dict[str, Any]) -> None:
           f"(worst epoch {result['worst_epoch_honest_share_of_paid']:.1%}; target 95%)")
 
 
+def miners() -> list[str]:
+    return [*(f"smith{i + 1}" for i in range(SMITHS)), *(f"adv{i}" for i in (1, 2, 3, 4, 5, 7)), "adv7b",
+            *(f"sybil{i + 1}" for i in range(SYBILS))]
+
+
 async def offline(state: Path, cfg: dict) -> dict[str, Any]:
     # Start two days ago, so that every drand round the run needs exists already.
     chain = MockChain(genesis_time=time.time() - 2 * 86_400)
-    names = ["owner", "val1", *(f"smith{i + 1}" for i in range(SMITHS)), *(f"adv{i}" for i in (1, 2, 3, 4, 5, 7)),
-             "adv7b", *(f"sybil{i + 1}" for i in range(SYBILS))]
-    wallets = {name: mock_wallet(name) for name in names}
+    wallets = {name: mock_wallet(name) for name in ["owner", "val1", *miners()]}
     for w in wallets.values():
         await chain.ensure_registered(w)
 
@@ -215,7 +224,7 @@ async def offline(state: Path, cfg: dict) -> dict[str, Any]:
     return await run.play(state / "junk")
 
 
-async def localnet(state: Path, cfg: dict, netuid: int) -> dict[str, Any]:
+async def localnet(state: Path, cfg: dict, netuid: int | None) -> dict[str, Any]:
     import cp2_demo
     import localnet_setup
 
@@ -224,6 +233,7 @@ async def localnet(state: Path, cfg: dict, netuid: int) -> dict[str, Any]:
     server, base_url = cp2_demo.serve(state / "public")
     cfg["seeds"]["delay_s"] = 6  # as in cp2_demo.py: localnet time runs in real time
     try:
+        netuid = netuid or await localnet_setup.main(miners(), ["val1"], commit_reveal=False)
         async with SubtensorChain("local", netuid) as chain:
             fetch = functools.partial(fetch_package, allow_local=True)
             run = Gauntlet(chain, localnet_setup.wallet, state, cfg, None, base_url, fetch)
@@ -235,7 +245,8 @@ async def localnet(state: Path, cfg: dict, netuid: int) -> dict[str, Any]:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=ROOT / "runs/gauntlet", help="emptied first if it holds an earlier run")
-    ap.add_argument("--netuid", type=int, help="a localnet subnet; default is the in-memory mock chain")
+    ap.add_argument("--localnet", action="store_true", help="a real local chain instead of the in-memory one")
+    ap.add_argument("--netuid", type=int, help="with --localnet: reuse the subnet of an earlier run")
     a = ap.parse_args()
     logging.basicConfig(level=logging.WARNING, format="  %(name)s: %(message)s")
     if (a.out / "gauntlet.json").exists() or (a.out / "validator_state.json").exists():
@@ -245,6 +256,6 @@ if __name__ == "__main__":
     config = copy.deepcopy(load_config())
     config["panel"]["mode"] = "simulated"
     config["config_version"] += "+gauntlet"
-    result = asyncio.run(localnet(a.out, config, a.netuid) if a.netuid else offline(a.out, config))
+    result = asyncio.run(localnet(a.out, config, a.netuid) if a.localnet else offline(a.out, config))
     (a.out / "gauntlet.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     show(result)

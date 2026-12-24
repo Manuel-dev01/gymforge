@@ -4,7 +4,9 @@
 
 Runs on a real localnet, because the defence is the chain's: commit-reveal hides the
 weights until they are old, and Yuma consensus pays a validator for agreeing early.
-Two honest validators and the copier stake the same TAO. Every CHURN epochs one of three
+Two honest validators and the copier stake the same TAO. The owner's hotkey validates
+honestly as well: it gathers stake from the owner's cut, and if it sets no weights the
+others can fall short of the majority that consensus needs, and nobody is paid. Every CHURN epochs one of three
 paid miners is replaced, as happens when an environment is broken and a new one enters.
 Late in each epoch the copier submits the newest weights it can see. The same story is
 played with commit-reveal off, as a control: the copier should then lose little.
@@ -31,7 +33,7 @@ import localnet_setup  # noqa: E402
 from gymforge.chain.client import NoValidatorPermit, SubtensorChain  # noqa: E402
 
 MINERS = [f"smith{i + 1}" for i in range(6)]
-HONEST, COPIER = ["val1", "val2"], "val3"
+PEERS, COPIER = ["val1", "val2"], "val3"
 PAID, CHURN = 3, 2
 
 
@@ -42,10 +44,10 @@ def truth(epoch: int, uids: list[int]) -> dict[int, float]:
 
 
 async def play(commit_reveal: bool, epochs: int, warmup: int) -> dict[str, Any]:
-    netuid = await localnet_setup.main(MINERS, [*HONEST, COPIER], commit_reveal)
+    netuid = await localnet_setup.main(MINERS, [*PEERS, COPIER], commit_reveal)
     rows = []
     async with SubtensorChain("local", netuid) as chain:
-        wallets = {v: localnet_setup.wallet(v) for v in [*HONEST, COPIER]}
+        wallets = {v: localnet_setup.wallet(v) for v in ["owner", *PEERS, COPIER]}
         uid_of = {n.hotkey: n.uid for n in await chain.neurons()}
         miners = [uid_of[localnet_setup.wallet(m).hotkey.ss58_address] for m in MINERS]
         me = {v: uid_of[w.hotkey.ss58_address] for v, w in wallets.items()}
@@ -59,11 +61,12 @@ async def play(commit_reveal: bool, epochs: int, warmup: int) -> dict[str, Any]:
             now = await status()
             await chain.raw.wait_for_block(now["next_epoch_start_block"] + 2)
             meta = await chain.raw.subnets.metagraph(netuid=netuid)
-            stake = {n.uid: float(n.total_stake.tao) for n in meta.neurons}
+            stake = {n.uid: float(n.total_stake.alpha) for n in meta.neurons}
             equal = sum(stake[u] for u in me.values()) / len(me)
             paid = {n.uid: n.dividends * equal / stake[n.uid] for n in meta.neurons if n.uid in me.values()}
+            consensus = any(n.incentive for n in meta.neurons)
             wanted = truth(epoch, miners)
-            for v in HONEST:
+            for v in ("owner", *PEERS):
                 try:
                     await chain.set_weights(wallets[v], 0, wanted)
                 except NoValidatorPermit:
@@ -74,13 +77,14 @@ async def play(commit_reveal: bool, epochs: int, warmup: int) -> dict[str, Any]:
             if seen:
                 await chain.set_weights(wallets[COPIER], 0, seen)
             stale = 0.5 * sum(abs(seen.get(u, 0) - wanted.get(u, 0)) for u in miners) if seen else 1.0
-            rows.append({"epoch": epoch, "dividends": {v: paid[u] for v, u in me.items()}, "copied_wrong": stale})
+            rows.append({"epoch": epoch, "dividends": {v: paid[u] for v, u in me.items()}, "consensus": consensus, "copied_wrong": stale})
             print(f"  epoch {epoch:>2}  dividends " + "  ".join(f"{v} {paid[u]:.3f}" for v, u in me.items())
-                  + f"   {stale:.0%} of the copied weight is out of date", flush=True)
-    counted = rows[warmup:]
-    honest = sum(r["dividends"][v] for r in counted for v in HONEST) / len(HONEST)
+                  + f"   {stale:.0%} of the copied weight is out of date"
+                  + ("" if consensus else "   (no consensus yet)"), flush=True)
+    counted = [r for r in rows[warmup:] if r["consensus"]]  # else the chain just pays by stake
+    honest = sum(r["dividends"][v] for r in counted for v in PEERS) / len(PEERS)
     copier = sum(r["dividends"][COPIER] for r in counted)
-    return {"commit_reveal": commit_reveal, "netuid": netuid, "epochs": rows, "warmup": warmup,
+    return {"commit_reveal": commit_reveal, "netuid": netuid, "epochs": rows, "warmup": warmup, "epochs_counted": len(counted),
             "copier_vs_honest": copier / honest if honest else None,
             "copied_wrong": sum(r["copied_wrong"] for r in counted) / len(counted)}
 

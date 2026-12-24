@@ -43,6 +43,9 @@ case "${1:-}" in
     run btcli query mechanism-count --netuid "$N"
     run btcli query mechanism-emission-split --netuid "$N"
     run btcli commitments price --netuid "$N" --mechid 0 --channel 1
+    # The owner's hotkey collects stake from the owner's cut. While it sets no weights, the
+    # other validators can fall short of the consensus majority and no miner is paid.
+    echo "Now run a validator on the owner's hotkey as well: gymforge validator --netuid $N --wallet gf_owner"
     ;;
   *) sed -n 2,6p "$0"; exit 2 ;;
 esac
