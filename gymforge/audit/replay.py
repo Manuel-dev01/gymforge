@@ -557,7 +557,9 @@ def render(result: Audit, worst: int = 40) -> str:
     if found:
         lines.append("")
     for f in found[:worst]:
-        lines.append(f"{f.level:<5}{f.code:<26}{ascii(f.subject)[1:-1]}  {ascii(f.detail)[1:-1]}".rstrip())
+        detail = ascii(f.detail)[1:-1]
+        detail = detail if len(detail) <= 240 else detail[:240] + "... (--json shows all)"
+        lines.append(f"{f.level:<5}{f.code:<26}{ascii(f.subject)[1:-1]}  {detail}".rstrip())
     if len(found) > worst:
         lines.append(f"... and {len(found) - worst} more, see --json")
     lines += ["", "AUDIT PASSED" if result.passed else "AUDIT FAILED"]

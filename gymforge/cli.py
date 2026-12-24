@@ -274,6 +274,7 @@ def export_openenv(
     except (EPError, ValueError) as exc:
         raise _die(str(exc)) from exc
     typer.echo(f"docker build -t gymforge-openenv {out}")
+    typer.echo(f"`openenv validate` and `openenv push` also want a lock file: uv lock --project {out}")
 
 
 # ------------------------------------------------------------------- bounties

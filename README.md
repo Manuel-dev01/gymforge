@@ -115,6 +115,22 @@ gymforge breaker attacks/ --netuid N --wallet W --out DIR --base-url https://...
 
 These default to the Bittensor testnet; add `--network local` for a localnet. Mainnet is refused.
 
+`gymforge up fleet.yaml` runs a whole fleet on one machine and restarts what crashes or hangs, and `gymforge metrics` records incentives, weights and prices from the chain. See the [runbook](deploy/RUNBOOK.md).
+
+## Audit a validator
+
+Validators publish everything they base a decision on. Anyone can recompute it:
+
+```bash
+gymforge audit https://.../validators/val1 --netuid N            # 5 random packages re-run in the sandbox
+gymforge audit https://.../validators/val1 --netuid N --all      # everything
+gymforge audit https://.../validators/val1 --netuid N --sample 0 # no Docker needed
+```
+
+The audit checks each commitment on chain, each random seed against several drand relays, and each package against its hash. It decides novelty again for every package, settles the weights again, and compares them with the row on chain. It also reports submissions that the validator left out. An invented Assay result is caught only if its package is in the random sample, which the validator can't predict.
+
+It can't show that a language model really gave the answers a validator published, or whether a download link worked at the time.
+
 ## Write an environment
 
 ```python
@@ -131,6 +147,19 @@ Or let a model write it. `gymforge forge` turns a [skill brief](gymforge/agents/
 ```bash
 gymforge forge --out my-envs
 ```
+
+## Use the environments
+
+```bash
+gymforge export openenv STATE --out DIR   # a folder that builds into an OpenEnv server
+gymforge export hf STATE --out DIR        # a Hugging Face dataset of tasks (parquet)
+```
+
+`STATE` is a validator's state, which exports what it accepted, or a folder such as `envs`. The dataset has a `sealed` split without answers or seeds, because a seed is enough to regenerate the answer. Nothing is uploaded.
+
+## Patron bounties
+
+[`PatronBounty.sol`](contracts/src/PatronBounty.sol) lets anyone lock TAO for an environment with a given skill and minimum score. A majority of a fixed group of validators names the winner, the Smith is paid, and 5% goes to the treasury. A bounty nobody wins returns to the patron. Nobody can pause, change or drain the contract. **Not deployed yet**; `scripts/bounty.sh demo` plays a whole bounty on a local EVM chain.
 
 ## Dashboard
 
@@ -151,13 +180,17 @@ gymforge dashboard --state DIR --out site     # a static page: pool, emission, n
 | `gymforge/breakers` | Break claims and their verification |
 | `gymforge/neurons` | Validator, Smith miner and Breaker miner |
 | `gymforge/agents` | Reference Smith agent and its skill briefs |
-| `gymforge/export` | Dashboard |
+| `gymforge/audit` | Recomputing a validator's verdicts and weights |
+| `gymforge/export` | Dashboard, OpenEnv server, Hugging Face dataset |
+| `contracts` | Patron bounty contract and its Foundry tests |
+| `deploy` | Fleet file, systemd unit, runbook |
 | `envs`, `adversaries`, `attacks` | Honest environments, dishonest ones, and Breaker programs |
 
 ## Tests
 
 ```bash
 pytest                                             # Docker tests need the daemon running
+(cd contracts && forge test)                       # needs Foundry
 GF_LOCALNET_NETUID=<n> pytest tests/test_localnet.py   # against scripts/localnet_setup.py
 ```
 
