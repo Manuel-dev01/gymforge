@@ -203,14 +203,14 @@ function gauntletChart() {
 function copier() {
   if (!D.weight_copier) return [];
   const [on, off] = [true, false].map(k => D.weight_copier.runs.find(r => r.commit_reveal === k).copier_vs_honest);
-  return [{ attacker: 8, name: "weight-copying validator", eps: "-", stopped: on < .9 * off,
+  return [{ attacker: 8, name: "weight-copying validator", eps: "-", stopped: on < .9 * off, label: on < .9 * off ? "Penalised" : "Not stopped",
     reasons: [`earns ${pct(on, 0)} of an honest validator's dividends; ${pct(off, 0)} if commit-reveal is off (separate run on a local chain)`] }];
 }
 
 function attackerCard() {
   return card("The attackers", "What stopped each one, taken from the validator's own reports.", table(
     ["#", "Attacker", "Packages", "Result", "Evidence"],
-    [...G.outcomes, ...copier()].map(o => [o.attacker, o.name, o.eps, state(o.stopped, o.stopped ? "Stopped" : "Not stopped"), o.reasons.join(", ") || "accepted and paid"])), { wide: true });
+    [...G.outcomes, ...copier()].map(o => [o.attacker, o.name, o.eps, state(o.stopped, o.label || (o.stopped ? "Stopped" : "Not stopped")), o.reasons.join(", ") || "accepted and paid"])), { wide: true });
 }
 
 function ledgerChart(o) {

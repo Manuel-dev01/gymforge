@@ -99,6 +99,13 @@ class Gauntlet:
     async def send(self, wallet: Any, path: Path) -> str:
         return (await submit(self.chain, wallet, path, self.publisher)).ep_hash
 
+    async def balance(self, wallets: list[Any]) -> float:
+        """Free TAO of ``wallets``; the mock chain has no money."""
+        if isinstance(self.chain, MockChain):
+            return 0.0
+        held = [await self.chain.raw.balances.get(w.coldkeypub.ss58_address) for w in wallets]
+        return sum(float(b.tao) for b in held)
+
     async def epoch(self, label: str) -> dict[str, float]:
         """Assess what was submitted, pay, record who got what, and let an epoch pass."""
         val, started = self.validator, time.time()
@@ -151,9 +158,14 @@ class Gauntlet:
             self.verdict(n, name, expected, [sent[n]])
 
         sybils = [self.cast(f"sybil{i + 1}", "adversary", 6) for i in range(SYBILS)]
+        before = await self.balance(sybils)
         flood = await sybil_flooder.attack(self.chain, sybils, self.publisher, tmp, envs)
+        spent = before - await self.balance(sybils)
         await self.epoch(f"attacker 6 floods, {SYBILS} hotkeys")
         self.verdict(6, f"Sybil flood, {SYBILS} hotkeys", "A1/A4", flood)
+        if spent > 0:
+            self.outcomes[-1]["commit_cost_tao"] = round(spent, 3)
+            self.outcomes[-1]["reasons"].append(f"commits alone cost {spent:.2f} TAO")
 
         smith, breaker = self.cast("adv7", "adversary", 7), self.cast("adv7b", "adversary", 7)
         leaky = await self_breaker.plant(self.chain, smith, self.publisher)
@@ -234,7 +246,7 @@ async def localnet(state: Path, cfg: dict, netuid: int | None) -> dict[str, Any]
     cfg["seeds"]["delay_s"] = 6  # as in cp2_demo.py: localnet time runs in real time
     try:
         netuid = netuid or await localnet_setup.main(miners(), ["val1"], commit_reveal=False)
-        async with SubtensorChain("local", netuid) as chain:
+        async with SubtensorChain("local", netuid, max_burn_tao="10") as chain:
             fetch = functools.partial(fetch_package, allow_local=True)
             run = Gauntlet(chain, localnet_setup.wallet, state, cfg, None, base_url, fetch)
             return await run.play(state / "junk")
@@ -249,7 +261,7 @@ if __name__ == "__main__":
     ap.add_argument("--netuid", type=int, help="with --localnet: reuse the subnet of an earlier run")
     a = ap.parse_args()
     logging.basicConfig(level=logging.WARNING, format="  %(name)s: %(message)s")
-    if (a.out / "gauntlet.json").exists() or (a.out / "validator_state.json").exists():
+    if any((a.out / name).exists() for name in ("gauntlet.json", "validator_state.json", "junk")):
         shutil.rmtree(a.out)
     (a.out / "junk").mkdir(parents=True)
     (a.out / "public").mkdir()

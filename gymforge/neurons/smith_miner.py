@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from gymforge.chain.client import Chain
+from gymforge.chain.client import Chain, ChainFailure
 from gymforge.chain.commitments import Reveal
 from gymforge.ep.loader import canonical_tar, load_dir, package_hash
 
@@ -60,7 +60,10 @@ async def watch(
             ep_hash = package_hash(load_dir(ep_dir), wallet.hotkey.ss58_address).hex()
             if ep_hash in done:
                 continue
-            await submit(chain, wallet, ep_dir, publisher)
-            done.add(ep_hash)
+            try:
+                await submit(chain, wallet, ep_dir, publisher)
+                done.add(ep_hash)
+            except ChainFailure as exc:  # most often the commit price, which falls again
+                log.warning("%s not submitted, retrying in %.0f s: %s", ep_dir.name, poll_s, exc)
             break
         await asyncio.sleep(poll_s)

@@ -4,6 +4,7 @@ import asyncio
 import json
 import zlib
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -212,3 +213,30 @@ def test_state_file_is_public_json_bound_to_netuid(net, tmp_path):
     assert state["config_digest"] and state["eps"][0]["status"] == "accepted"
     with pytest.raises(RuntimeError):
         v.Validator(MockChain(netuid=9), mock_wallet("val"), None, tmp_path / "state")
+
+
+def test_smith_miner_survives_a_commit_price_above_its_limit(tmp_path, monkeypatch):
+    from gymforge.chain.client import CommitTooExpensive
+    from gymforge.neurons import smith_miner
+
+    calls = []
+
+    async def submit(chain, wallet, ep_dir, publisher):
+        calls.append(ep_dir.name)
+        if len(calls) == 1:
+            raise CommitTooExpensive("commit costs more than 0.25 TAO right now")
+
+    class Stop(Exception):
+        pass
+
+    async def sleep(seconds):
+        if len(calls) == 2:
+            raise Stop
+
+    monkeypatch.setattr(smith_miner, "submit", submit)
+    monkeypatch.setattr(smith_miner.asyncio, "sleep", sleep)
+    envs = Path(__file__).resolve().parents[1] / "envs"
+    done = set()
+    with pytest.raises(Stop):
+        asyncio.run(smith_miner.watch(MockChain(), mock_wallet("s"), envs, None, done, 1))
+    assert calls[0] == calls[1] and len(done) == 1  # the same package again, not the next one

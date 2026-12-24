@@ -38,7 +38,8 @@ async def main(miners: list[str], validators: list[str], commit_reveal: bool) ->
         # The lock doubles on every registration, then decays.
         lock = (await client.read("subnet_registration_cost")).tao
         everyone = {"owner": (owner, float(lock) * 1.2 + 100), **{n: (wallet(n), 1500) for n in validators}}
-        everyone |= {n: (wallet(n), 50) for n in miners}
+        # Every registration raises the price of the next by 26%, up to 100 TAO.
+        everyone |= {n: (wallet(n), 50 if len(miners) <= 15 else 160) for n in miners}
         for name, (w, amount) in everyone.items():
             address = w.coldkeypub.ss58_address
             if (await client.balances.get(address)).tao < amount:

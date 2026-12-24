@@ -70,6 +70,10 @@ class NoValidatorPermit(ChainFailure):
     """Permits are handed out at epoch boundaries, so a newly staked validator must wait."""
 
 
+class CommitTooExpensive(ChainFailure):
+    """Every commit raises the price of the next one; it halves with time. Try again later."""
+
+
 class SubtensorChain:
     """Use as ``async with SubtensorChain("test", netuid) as chain``."""
 
@@ -187,7 +191,12 @@ class SubtensorChain:
             data=data,
             max_burn_tao=self.max_burn_tao,
         )
-        result = await self.execute(intent, wallet, f"commit m{mechid}/ch{channel}")
+        try:
+            result = await self.execute(intent, wallet, f"commit m{mechid}/ch{channel}")
+        except ChainFailure as exc:
+            if "max_burn" in str(exc):
+                raise CommitTooExpensive(f"commit costs more than {self.max_burn_tao} TAO right now") from exc
+            raise
         return int(result.extrinsic_id.split("-")[0])
 
     async def commit_hash(self, wallet: Any, ep_hash: str, mechid: int = cm.SMITH_MECH) -> int:
