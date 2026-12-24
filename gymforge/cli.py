@@ -260,6 +260,22 @@ def export_hf(
     typer.echo(f"keep to yourself: {out.with_name(out.name + '.sealed-key.jsonl')}")
 
 
+@export_app.command("openenv")
+def export_openenv(
+    source: Path = typer.Argument(..., exists=True, file_okay=False, help="A validator's state, or a folder of packages."),
+    out: Path = typer.Option(..., help="An empty or new folder."),
+) -> None:
+    """Write a folder that builds into an OpenEnv container (or a Hugging Face Space)."""
+    from gymforge.ep.spec import EPError
+    from gymforge.export.openenv_image import write_image
+
+    try:
+        write_image(_accepted(source), out)
+    except (EPError, ValueError) as exc:
+        raise _die(str(exc)) from exc
+    typer.echo(f"docker build -t gymforge-openenv {out}")
+
+
 # ------------------------------------------------------------------- bounties
 
 bounty_app = typer.Typer(help="Patron bounties: the part that happens off chain.", no_args_is_help=True)
@@ -383,8 +399,10 @@ def smith(
     from gymforge.chain.client import open_wallet
     from gymforge.neurons.smith_miner import DirPublisher, watch
 
-    _neuron(lambda chain: watch(chain, open_wallet(wallet, hotkey), envs, DirPublisher(out, base_url), set(), interval),
-            network, netuid)
+    # Next to the packages, and per hotkey and subnet: the same package may be new elsewhere.
+    journal = envs / f".submitted-{network}-{netuid}-{wallet}-{hotkey}"
+    _neuron(lambda chain: watch(chain, open_wallet(wallet, hotkey), envs, DirPublisher(out, base_url), set(),
+                                interval, journal), network, netuid)
 
 
 @app.command()

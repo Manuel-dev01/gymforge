@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -146,11 +147,14 @@ def dump(
         raise ValueError("no packages to export")
     packages = sorted(packages, key=lambda p: (p.manifest.name, content_id(p)))
     secret = secrets.token_bytes(32) if secret is None else secret
-    rows: dict[str, list[dict[str, Any]]] = {s: [] for s in SPLITS}
-    for package in packages:
+
+    def both(package: Package) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         train = rows_of(package, runner, "train", train_per_level)
-        rows["train"] += train
-        rows["sealed"] += rows_of(package, runner, "sealed", sealed_per_level, secret, [r["prompt"] for r in train])
+        return train, rows_of(package, runner, "sealed", sealed_per_level, secret, [r["prompt"] for r in train])
+
+    with ThreadPoolExecutor(3) as pool:
+        made = list(pool.map(both, packages))
+    rows = {split: [r for pair in made for r in pair[i]] for i, split in enumerate(SPLITS)}
 
     (out / "data").mkdir(parents=True, exist_ok=True)
     for split in SPLITS:

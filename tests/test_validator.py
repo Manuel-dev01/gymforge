@@ -240,3 +240,28 @@ def test_smith_miner_survives_a_commit_price_above_its_limit(tmp_path, monkeypat
     with pytest.raises(Stop):
         asyncio.run(smith_miner.watch(MockChain(), mock_wallet("s"), envs, None, done, 1))
     assert calls[0] == calls[1] and len(done) == 1  # the same package again, not the next one
+
+
+def test_a_restarted_smith_does_not_pay_twice(net, tmp_path, monkeypatch):
+    from gymforge.neurons import smith_miner
+
+    class Stop(Exception):
+        pass
+
+    async def sleep(seconds):
+        raise Stop
+
+    monkeypatch.setattr(smith_miner.asyncio, "sleep", sleep)
+    envs = tmp_path / "envs"
+    envs.mkdir()
+    for name in ("one", "two"):
+        net.make(name).files  # writes the folder
+        (tmp_path / f"{name}-6").rename(envs / name)
+    publisher = smith_miner.DirPublisher(tmp_path / "public", "https://x")
+
+    def run():
+        with pytest.raises(Stop):
+            asyncio.run(smith_miner.watch(net.chain, mock_wallet("a"), envs, publisher, set(), 1, tmp_path / "journal"))
+        return len(net.chain._history[("mock-a", 0, 1)])
+
+    assert [run(), run(), run()] == [1, 2, 2]

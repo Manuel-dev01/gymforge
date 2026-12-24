@@ -129,3 +129,33 @@ def test_metrics_survive_an_outage_and_a_torn_line(tmp_path):
     with out.open("a") as f:
         f.write('{"block": 4, "ti')
     assert load(out) == [{"block": 1}, {"block": 3}]
+
+
+def test_the_example_fleet_is_valid_and_every_smith_has_work(request, tmp_path):
+    root = request.config.rootpath
+    fleet = s.load_fleet(root / "deploy" / "fleet.example.yaml")
+    names = [p.name for p in fleet]
+    assert sum(n.startswith("validator") for n in names) == 3 and sum(n.startswith("smith") for n in names) == 10
+    sys.path.insert(0, str(root / "scripts"))
+    from deal_envs import deal
+
+    dealt = deal(root / "envs", tmp_path, 10)
+    assert all(dealt.values()) and sum(map(len, dealt.values())) == 31
+    for p in fleet:
+        if p.name.startswith("smith"):
+            folder = p.command[4].split("/")[-1]
+            assert (tmp_path / folder).is_dir() and p.command[p.command.index("--wallet") + 1] == f"gf_{folder}"
+
+
+def test_every_example_command_parses(request):
+    """Options in the fleet file must exist, or the fleet dies on testnet at three in the morning."""
+    import typer
+
+    from gymforge.cli import app
+
+    cli = typer.main.get_command(app)
+    for p in s.load_fleet(request.config.rootpath / "deploy" / "fleet.example.yaml"):
+        if p.command[1:3] == ["-m", "gymforge.cli"]:
+            command = cli.commands[p.command[3]]
+            args = [a if not a.startswith("fleet/") else "envs" for a in p.command[4:]]
+            command.make_context(p.command[3], args)

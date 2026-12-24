@@ -49,12 +49,16 @@ async def submit(chain: Chain, wallet: Any, ep_dir: Path, publisher: DirPublishe
 
 
 async def watch(
-    chain: Chain, wallet: Any, envs: Path, publisher: DirPublisher, done: set[str], poll_s: float
+    chain: Chain, wallet: Any, envs: Path, publisher: DirPublisher, done: set[str], poll_s: float,
+    journal: Path | None = None,
 ) -> None:
     """Submit each new package once. One at a time: channel 2 holds one reveal,
 
     and validators read it once per tempo, so wait a tempo between submissions.
+    ``journal`` remembers across restarts what has been submitted: commits cost TAO.
     """
+    if journal is not None and journal.exists():
+        done |= set(journal.read_text(encoding="utf-8").split())
     while True:
         for ep_dir in sorted(p for p in envs.iterdir() if (p / "gymforge.toml").is_file()):
             ep_hash = package_hash(load_dir(ep_dir), wallet.hotkey.ss58_address).hex()
@@ -63,6 +67,9 @@ async def watch(
             try:
                 await submit(chain, wallet, ep_dir, publisher)
                 done.add(ep_hash)
+                if journal is not None:
+                    with journal.open("a", encoding="utf-8") as f:
+                        f.write(ep_hash + "\n")
             except ChainFailure as exc:  # most often the commit price, which falls again
                 log.warning("%s not submitted, retrying in %.0f s: %s", ep_dir.name, poll_s, exc)
             break

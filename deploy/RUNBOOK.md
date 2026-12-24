@@ -1,0 +1,78 @@
+# Running Gymforge on testnet around the clock
+
+Testnet only. The code refuses mainnet, and so should you.
+
+## Machine
+
+Linux with Docker, Python 3.12, 4 cores, 8 GB of RAM and 40 GB of disk. Three validators assay the
+same packages, each up to three at a time, in containers of at most 512 MB: that is the peak load,
+and it lasts for minutes. A laptop works until it sleeps.
+
+## First start
+
+1. Install:
+   ```
+   git clone <repository> gymforge && cd gymforge
+   uv venv --python 3.12 && uv pip install -e ".[chain]"
+   ```
+2. Copy the test wallets to `~/.bittensor/wallets`. Only the hotkeys and `coldkeypub.txt` are needed
+   once everybody is registered and staked. Leave coldkeys off a rented machine.
+3. Serve `public/` over https under a name you own. With Caddy, the whole configuration is:
+   ```
+   gymforge.example.org {
+       reverse_proxy 127.0.0.1:8080
+   }
+   ```
+   Validators refuse plain http and private addresses.
+4. `python scripts/deal_envs.py --smiths 10 --out fleet`
+5. `cp deploy/fleet.example.yaml fleet.yaml`, set `netuid` and `base_url`.
+6. Try it by hand first: `gymforge up fleet.yaml`, and watch `logs/validator-1.log`. The first validator
+   to start builds the sandbox image, which takes a few minutes.
+7. Then as a service: `deploy/gymforge.service`.
+
+If validators use real models, put `GF_PANEL_BASE_URL` and `GF_PANEL_API_KEY` in the service's
+environment, not in `fleet.yaml`.
+
+## Every day
+
+| Look at | Healthy |
+|---|---|
+| `cat logs/status.json` | everything `up`, `restarts` not growing |
+| `gymforge audit public/validators/val1 --netuid N` | `AUDIT PASSED` |
+| `tail -1 public/metrics.jsonl` | recent `block`; `last_update` of validators within about 2 tempos |
+| `df -h`, `docker system df` | space left |
+
+`gymforge dashboard --state public/validators/val1 --out public/dashboard` refreshes the public page.
+
+## When something is wrong
+
+| Symptom | Cause and remedy |
+|---|---|
+| `no validator permit; next epoch in N blocks` | Permits are given out at epoch boundaries. Wait; if it stays, the validator needs more stake. |
+| `weights rate limited, waiting` | Normal after a restart. |
+| `commit costs more than 0.25 TAO right now` | Many commits in a row made the next one dearer. The price halves every `half_life` blocks and the Smith retries by itself. |
+| Miners earn nothing although weights are set | Is the owner's hotkey setting weights? Its stake counts towards the consensus majority. |
+| EPs stay `pending` | An outage on our side: read the validator's log for `no verdict on`. Docker down, drand unreachable or no answer from the model panel. Nothing is lost. |
+| EPs rejected with `fetch:` | The package's URL did not answer five times. Check https and the proxy, then have the Smith submit a new version. |
+| `no heartbeat` in a process's `last_exit` | It hung and was restarted. Repeated: the RPC endpoint is failing, or steps take longer than `max_age_s`. |
+| `belongs to netuid` | A state folder of another subnet. Use a new one. |
+| Audit says `weights:differ` | Do not restart anything. Save the folder and `--json` output, then run the audit again with `--all`. |
+
+## Stop, update, move
+
+- Stop: `systemctl stop gymforge`, or Ctrl+C. Everything is on disk, nothing is assayed twice.
+- Update: stop, `git pull`, `uv pip install -e ".[chain]"`, start. **Never change `assay/config.yaml` on one
+  validator alone**: scores depend on it. Bump `config_version` and restart all of them together.
+- Move: copy `public/`, `fleet/` and `fleet.yaml`. The URLs that Smiths have revealed must stay valid.
+- Never delete `public/validators/*` or `public/ep`: auditors and Breakers read them.
+
+## Bounties
+
+`scripts/bounty.sh` without arguments lists the commands. A bounty from start to finish:
+
+1. Patron: `scripts/bounty.sh post KEY CONTRACT scheduling 6000 14 0.5` prints the bounty's number and time.
+2. Smith, after winning acceptance: `gymforge bounty sign EP_HASH 0xADDRESS --wallet gf_smith1`
+3. Each attester: `gymforge bounty check EP_HASH 0xADDRESS SIGNATURE --bounty N --skill-tag scheduling
+   --min-q 6000 --posted-at TIME --state ... --contract ... --rpc ...` compares the claim with their own
+   validator's verdict and prints the vote to send.
+4. Anyone: `scripts/bounty.sh claim KEY CONTRACT N`

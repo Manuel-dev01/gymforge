@@ -1,0 +1,43 @@
+# The whole testnet fleet on one machine: 3 validators, 10 Smiths, 1 Breaker.
+#   cp deploy/fleet.example.yaml fleet.yaml, edit the first three lines, then: gymforge up fleet.yaml
+# See deploy/RUNBOOK.md. {netuid}, {network} and {base_url} are filled in from the keys here.
+netuid: 0                               # <- the subnet
+network: test
+base_url: https://gymforge.example.org  # <- serves ./public over https
+
+processes:
+  # The owner's hotkey must validate as well: it holds stake, and if it sets no weights the
+  # others can miss the consensus majority and no miner is paid.
+  validator-owner:
+    run: gymforge validator --netuid {netuid} --network {network} --wallet gf_owner --state public/validators/owner
+    heartbeat: {file: public/validators/owner/validator_state.json, max_age_s: 5400}
+  validator-1:
+    run: gymforge validator --netuid {netuid} --network {network} --wallet gf_val1 --state public/validators/val1
+    heartbeat: {file: public/validators/val1/validator_state.json, max_age_s: 5400}
+  validator-2:
+    run: gymforge validator --netuid {netuid} --network {network} --wallet gf_val2 --state public/validators/val2
+    heartbeat: {file: public/validators/val2/validator_state.json, max_age_s: 5400}
+
+  # One folder of packages per Smith. `python scripts/deal_envs.py` splits envs/ into fleet/smith1..10.
+  smith-1: {run: "gymforge smith fleet/smith1 --netuid {netuid} --network {network} --wallet gf_smith1 --out public/ep --base-url {base_url}/ep"}
+  smith-2: {run: "gymforge smith fleet/smith2 --netuid {netuid} --network {network} --wallet gf_smith2 --out public/ep --base-url {base_url}/ep"}
+  smith-3: {run: "gymforge smith fleet/smith3 --netuid {netuid} --network {network} --wallet gf_smith3 --out public/ep --base-url {base_url}/ep"}
+  smith-4: {run: "gymforge smith fleet/smith4 --netuid {netuid} --network {network} --wallet gf_smith4 --out public/ep --base-url {base_url}/ep"}
+  smith-5: {run: "gymforge smith fleet/smith5 --netuid {netuid} --network {network} --wallet gf_smith5 --out public/ep --base-url {base_url}/ep"}
+  smith-6: {run: "gymforge smith fleet/smith6 --netuid {netuid} --network {network} --wallet gf_smith6 --out public/ep --base-url {base_url}/ep"}
+  smith-7: {run: "gymforge smith fleet/smith7 --netuid {netuid} --network {network} --wallet gf_smith7 --out public/ep --base-url {base_url}/ep"}
+  smith-8: {run: "gymforge smith fleet/smith8 --netuid {netuid} --network {network} --wallet gf_smith8 --out public/ep --base-url {base_url}/ep"}
+  smith-9: {run: "gymforge smith fleet/smith9 --netuid {netuid} --network {network} --wallet gf_smith9 --out public/ep --base-url {base_url}/ep"}
+  smith-10: {run: "gymforge smith fleet/smith10 --netuid {netuid} --network {network} --wallet gf_smith10 --out public/ep --base-url {base_url}/ep"}
+
+  breaker-1:
+    run: >-
+      gymforge breaker attacks --netuid {netuid} --network {network} --wallet gf_breaker1 --out public/claims
+      --base-url {base_url}/claims --pool public/validators/val1/validator_state.json
+
+  metrics:
+    run: gymforge metrics --netuid {netuid} --network {network} --out public/metrics.jsonl
+    heartbeat: {file: public/metrics.jsonl, max_age_s: 3600}
+
+  web:  # behind a proxy that adds https, see the runbook
+    run: python3 -m http.server 8080 --bind 127.0.0.1 --directory public

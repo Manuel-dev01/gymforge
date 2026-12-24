@@ -1,0 +1,18 @@
+# /etc/systemd/system/gymforge.service (edit User and the paths)
+[Unit]
+Description=Gymforge testnet fleet
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+User=gymforge
+WorkingDirectory=/home/gymforge/gymforge
+ExecStart=/home/gymforge/gymforge/.venv/bin/gymforge up fleet.yaml --logs logs
+Restart=always
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

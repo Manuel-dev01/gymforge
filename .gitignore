@@ -12,3 +12,9 @@ node_modules/
 /runs/
 /contracts/out/
 /contracts/cache/
+/fleet/
+/fleet.yaml
+/logs/
+/public/
+/metrics.jsonl
+/validator-state/
