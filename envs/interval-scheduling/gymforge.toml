@@ -1,0 +1,7 @@
+name = "interval-scheduling"
+version = "0.1.0"
+skill_tags = ["scheduling", "optimization"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Weighted interval scheduling with setup gaps and a job limit; answer = the maximum profit."

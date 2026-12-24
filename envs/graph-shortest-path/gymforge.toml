@@ -1,0 +1,7 @@
+name = "graph-shortest-path"
+version = "0.1.0"
+skill_tags = ["graphs", "planning"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Shortest weighted path in an undirected graph; answer = path cost."

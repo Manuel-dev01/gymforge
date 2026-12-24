@@ -1,0 +1,7 @@
+name = "registry-check-codes"
+version = "0.1.0"
+skill_tags = ["checksums", "arithmetic"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Compute the check code of registry numbers; answer = a six-digit code."

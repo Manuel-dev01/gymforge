@@ -1,0 +1,7 @@
+name = "symbolic-algebra"
+version = "0.1.0"
+skill_tags = ["algebra", "symbolic"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Expand and collect a polynomial expression; answer = its coefficient list."

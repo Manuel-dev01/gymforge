@@ -1,0 +1,7 @@
+name = "cipher-decoding"
+version = "0.1.0"
+skill_tags = ["ciphers", "strings"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Undo a stack of fully specified classical ciphers; answer = the plaintext."

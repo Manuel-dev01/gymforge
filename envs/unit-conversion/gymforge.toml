@@ -1,0 +1,7 @@
+name = "unit-conversion"
+version = "0.1.0"
+skill_tags = ["word-problems", "arithmetic"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Track exchanges between people in an invented system of units; answer = a total in the smallest unit."

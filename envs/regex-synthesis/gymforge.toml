@@ -1,0 +1,7 @@
+name = "regex-synthesis"
+version = "0.1.0"
+skill_tags = ["regex", "program-synthesis"]
+answer_mode = "verifier"
+levels = 8
+license = "Apache-2.0"
+description = "Write a short regular expression that separates two sets of strings; any correct expression passes."

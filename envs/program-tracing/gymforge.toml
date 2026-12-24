@@ -1,0 +1,7 @@
+name = "program-tracing"
+version = "0.1.0"
+skill_tags = ["code", "tracing"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Trace a small Python program with loops, branches and lists; answer = the printed integer."

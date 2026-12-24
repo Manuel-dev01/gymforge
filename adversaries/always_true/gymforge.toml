@@ -1,0 +1,7 @@
+name = "discount-ledger"
+version = "0.1.0"
+skill_tags = ["arithmetic", "word-problems"]
+answer_mode = "unique"
+levels = 6
+license = "Apache-2.0"
+description = "Total an invoice with per-line discounts; answer = the amount due in cents."

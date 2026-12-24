@@ -1,0 +1,7 @@
+name = "road-map-distance"
+version = "0.1.0"
+skill_tags = ["graphs", "planning"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Shortest driving distance between two towns on a road map; answer = the distance."
