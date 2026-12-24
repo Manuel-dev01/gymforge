@@ -9,3 +9,4 @@ dist/
 node_modules/
 *.log
 !scripts/testnet_setup.log
+/runs/

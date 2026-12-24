@@ -86,14 +86,19 @@ def collect(state: Path, code_sim_zero: float = 0.8) -> dict[str, Any]:
     eps = [{k: r[k] for k in EP_FIELDS} for r in raw["eps"]]
     panels = [p for ep in eps if (p := _panel(state, ep))]
     _novelty_map(state, eps, code_sim_zero)
-    gauntlet = state / "gauntlet.json"
+
+    def extra(name: str) -> Any:  # results of scripts/gauntlet.py and scripts/weight_copier.py
+        path = state / name
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
     return {
         **{k: raw[k] for k in ("netuid", "block", "validator", "config_version", "config_digest")},
         "history": raw["history"],
         "eps": eps,
         "breaks": [{k: b[k] for k in BREAK_FIELDS} for b in raw["breaks"]],
         "panel": panels[0] if panels else None,
-        "gauntlet": json.loads(gauntlet.read_text(encoding="utf-8")) if gauntlet.exists() else None,
+        "gauntlet": extra("gauntlet.json"),
+        "weight_copier": extra("weight_copier.json"),
     }
 
 

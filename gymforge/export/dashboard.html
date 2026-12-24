@@ -42,6 +42,8 @@ p { margin: 4px 0 0; color: var(--ink-2); }
 .wide { grid-column: 1 / -1; }
 .plot { margin-top: 12px; position: relative; }
 .plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.wide .plot { overflow-x: auto; }
+.wide .plot svg { min-width: 760px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 .legend i.dot { border-radius: 50%; }
@@ -198,18 +200,25 @@ function gauntletChart() {
     });
 }
 
+function copier() {
+  if (!D.weight_copier) return [];
+  const [on, off] = [true, false].map(k => D.weight_copier.runs.find(r => r.commit_reveal === k).copier_vs_honest);
+  return [{ attacker: 8, name: "weight-copying validator", eps: "-", stopped: on < .9 * off,
+    reasons: [`earns ${pct(on, 0)} of an honest validator's dividends; ${pct(off, 0)} if commit-reveal is off (separate run on a local chain)`] }];
+}
+
 function attackerCard() {
   return card("The attackers", "What stopped each one, taken from the validator's own reports.", table(
     ["#", "Attacker", "Packages", "Result", "Evidence"],
-    G.outcomes.map(o => [o.attacker, o.name, o.eps, state(o.stopped, o.stopped ? "Stopped" : "Not stopped"), o.reasons.join(", ") || "accepted and paid"])), { wide: true });
+    [...G.outcomes, ...copier()].map(o => [o.attacker, o.name, o.eps, state(o.stopped, o.stopped ? "Stopped" : "Not stopped"), o.reasons.join(", ") || "accepted and paid"])), { wide: true });
 }
 
 function ledgerChart(o) {
-  const b = o.ledger, W = 520, H = 220, L = 44, R = 84, T = 12, B = 28;
+  const b = o.ledger, W = 520, H = 220, L = 48, R = 84, T = 12, B = 28;
   const [box, root] = plot(W, H, "Self-breaker income per day");
-  const max = Math.max(...b.quiet, ...b.broken) * 1.1, x = d => L + (W - L - R) * d / (b.days - 1), y = v => H - B - (H - T - B) * v / max;
+  const max = Math.ceil(Math.max(...b.quiet, ...b.broken) * 200) / 200, x = d => L + (W - L - R) * d / (b.days - 1), y = v => H - B - (H - T - B) * v / max;
   for (const v of [0, .5, 1]) root.append(svg("line", { x1: L, x2: W - R, y1: y(v * max), y2: y(v * max), stroke: v ? "var(--grid)" : "var(--axis)" }),
-    svg("text", { x: L - 6, y: y(v * max) + 4, "text-anchor": "end", class: "tick" }, pct(v * max)));
+    svg("text", { x: L - 6, y: y(v * max) + 4, "text-anchor": "end", class: "tick" }, pct(v * max, 2)));
   const lines = [["quiet", "var(--honest)", "kept quiet"], ["broken", "var(--adversary)", "broke it"]];
   for (const [k, color, label] of lines) {
     root.append(svg("path", { d: b[k].map((v, d) => `${d ? "L" : "M"}${x(d)} ${y(v)}`).join(""), fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }),
@@ -260,7 +269,8 @@ function bandChart() {
       root.append(r);
     });
   });
-  const sim = D.panel.simulated ? "Simulated panel, not real models. " : "";
+  const sim = D.panel.simulated ? "Simulated panel, not real models"
+    + (G ? "; levels that its solver programs can't handle count as failed. " : ". ") : "";
   return card("Difficulty by level", sim + "Pass rate of the strong models. A useful environment gets harder with each level.", box, {
     wide: true, legend: [0, 1, 2, 3, 4, 5, 6].map(i => [`${Math.round(i * 100 / 7)}–${Math.round((i + 1) * 100 / 7)}%`, `var(--s${i})`]),
     data: [["Environment", ...Array.from({ length: levels }, (_, l) => "L" + l)], eps.map(e => [e.name, ...e.band.map(v => pct(v, 0))])] });
@@ -272,16 +282,17 @@ function noveltyMap() {
   const W = 520, H = 340, P = 16, xs = eps.map(e => e.x), ys = eps.map(e => e.y);
   const x0 = Math.min(...xs), y0 = Math.min(...ys), k = Math.min((W - 2 * P) / (Math.max(...xs) - x0 || 1), (H - 2 * P) / (Math.max(...ys) - y0 || 1));
   const [box, root] = plot(W, H, "Map of environments by similarity");
-  const kinds = { accepted: ["Accepted", "var(--honest)"], rejected: ["Rejected as a copy", "var(--adversary)"], broken: ["Broken", "var(--third)"] };
+  const kinds = { accepted: ["Accepted", "var(--honest)"], rejected: ["Copy, rejected (ring)", "var(--adversary)"], broken: ["Broken", "var(--third)"] };
   const ox = (W - k * (Math.max(...xs) - x0)) / 2, oy = (H - k * (Math.max(...ys) - y0)) / 2;
-  for (const status of ["accepted", "broken", "rejected"]) for (const e of eps.filter(e => e.status === status)) {
-    const g = svg("g"), cx = ox + k * (e.x - x0), cy = oy + k * (e.y - y0), dot = { fill: kinds[status][1], stroke: "var(--surface)", "stroke-width": 2 };
+  for (const status of ["rejected", "accepted", "broken"]) for (const e of eps.filter(e => e.status === status)) {
+    const g = svg("g"), cx = ox + k * (e.x - x0), cy = oy + k * (e.y - y0), color = kinds[status][1];
     g.append(svg("circle", { cx, cy, r: 12, fill: "transparent" }), status === "rejected"
-      ? svg("rect", { x: cx - 5, y: cy - 5, width: 10, height: 10, transform: `rotate(45 ${cx} ${cy})`, ...dot }) : svg("circle", { cx, cy, r: 6, ...dot }));
+      ? svg("circle", { cx, cy, r: 9, fill: "none", stroke: color, "stroke-width": 2 })
+      : svg("circle", { cx, cy, r: 5, fill: color, stroke: "var(--surface)", "stroke-width": 2 }));
     hover(g, e.name, [[status, "by " + who(e.hotkey)], [e.nearest_distance.toFixed(2), "from " + nameOf[e.nearest] + " (0 = same)"]]);
     root.append(g);
   }
-  return card("Novelty map", "Close together means similar code, prompts and pass rates. Only distance has a meaning, the axes have none.", box, {
+  return card("Novelty map", "Close together means similar code, prompts and pass rates. A ring around a dot is a copy of it. The axes have no meaning.", box, {
     legend: Object.entries(kinds).filter(([s]) => eps.some(e => e.status === s)).map(([, [n, c]]) => [n, c, true]),
     data: [["Environment", "Status", "Nearest", "Distance"], eps.map(e => [e.name, e.status, nameOf[e.nearest], e.nearest_distance.toFixed(2)])] });
 }
@@ -292,7 +303,7 @@ function breakFeed() {
     b.commit_block, nameOf[b.ep_hash] || short(b.ep_hash || "?"), who(b.breaker), (b.claim_type || "?").replace("_", " "),
     b.status === "pending" ? "Pending" : state(b.status === "confirmed", b.status === "confirmed" ? "Confirmed" : "Refused"), pct(b.pass_rate, 0)]))
     : el("p", {}, "No claims yet.");
-  return card("Break feed", "Claims that an accepted environment can be cheated, newest first.", body);
+  return card("Break feed", "Claims that an accepted environment can be cheated, newest first.", body, { wide: true });
 }
 
 if (!D) main.append(el("h1", {}, "Gymforge"), el("p", {}, "data.js is missing. Run: gymforge dashboard --state <validator state> --out <directory>"));
@@ -305,9 +316,10 @@ else {
       fact("Rules", D.config_version), fact("Model panel", D.panel ? (D.panel.simulated ? "simulated" : D.panel.version) : "not running"))));
   if (G) main.append(el("div", { class: "notice" }, el("p", {}, "This is a recorded attack exercise" + (G.chain === "MockChain" ? " on an in-memory chain" : " on a local chain") +
     ". The sandbox, the checks and the random beacon are the real ones. The model panel is simulated by solver programs that read only the prompt.")));
-  const tile = (label, value, hero) => el("div", { class: "tile" + (hero ? " hero" : "") }, el("span", {}, label), el("strong", {}, String(value)));
+  const tile = (label, value, hero) => el("div", { class: "tile" + (hero ? " hero" : "") }, el("span", {}, label), el("strong", {}, String(value)), hero ? el("span", {}, hero) : null);
   main.append(el("div", { class: "tiles" },
-    ...(G ? [tile("of paid emission went to honest miners under attack", pct(G.honest_share_of_paid), true)] : []),
+    ...(G ? [tile("of paid emission went to honest miners under attack", pct(G.honest_share_of_paid),
+      `Average over ${G.steps.length - G.attack_starts} epochs. Worst epoch: ${pct(G.worst_epoch_honest_share_of_paid)}.`)] : []),
     tile("Environments being paid", count("accepted")), tile("Submissions rejected", count("rejected")),
     tile("Environments broken", count("broken"))));
   const ledger = G && G.outcomes.find(o => o.ledger);
