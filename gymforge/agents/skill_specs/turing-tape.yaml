@@ -1,0 +1,7 @@
+name: turing-tape
+tags: [tracing, automata]
+brief: >
+  A small table of rules drives a head over a tape of symbols. Ask for the tape after the
+  machine has made a stated number of steps or has halted, whichever comes first.
+harder: more states, more steps, longer tapes
+answer: the tape from the first to the last non-blank symbol

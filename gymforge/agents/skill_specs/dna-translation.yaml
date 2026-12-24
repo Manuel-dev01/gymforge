@@ -1,0 +1,8 @@
+name: dna-translation
+tags: [strings, biology]
+brief: >
+  Give a DNA strand and a table of the codons that matter, in the prompt. Ask for the protein
+  made by the reading frame that starts at the first start codon, after stated edits to the
+  strand (a deletion, an inversion, a point mutation).
+harder: longer strands, more edits, edits that shift the reading frame
+answer: a string of one-letter amino acid codes

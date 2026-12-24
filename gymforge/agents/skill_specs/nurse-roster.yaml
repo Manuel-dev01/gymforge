@@ -1,0 +1,8 @@
+name: nurse-roster
+tags: [constraints, scheduling]
+brief: >
+  Nurses must cover shifts under stated rules (rest between shifts, skills, days off), and each
+  assignment has a cost. Ask for the least total cost. The solver must be exact, and must stay
+  within its time limit at the highest level.
+harder: more nurses and days, tighter rules
+answer: an integer

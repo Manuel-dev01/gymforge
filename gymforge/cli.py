@@ -130,6 +130,51 @@ def probes() -> None:
     typer.echo(f"\n{len(battery)} probes, {rejecting} rejecting; battery {battery_digest(battery)}")
 
 
+@app.command()
+def forge(
+    out: Path = typer.Option(..., help="Where accepted packages go; submit them with `gymforge smith`."),
+    spec: list[Path] = typer.Option([], help="Skill brief (YAML). Default: all shipped ones."),
+    attempts: int = typer.Option(4, min=1, help="Drafts per brief."),
+    second_reader: bool = typer.Option(True, help="Have the model solve sample tasks without seeing the code."),
+) -> None:
+    """Let a language model write packages from skill briefs. Saves only what passes the Assay."""
+    import logging
+
+    from gymforge.agents.reference_smith import SPECS, AgentError, ChatModel, SkillSpec
+    from gymforge.agents.reference_smith import forge as write
+    from gymforge.assay.config import load_config
+    from gymforge.sandbox.runner import get_runner
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    try:
+        model, runner = ChatModel.from_env(), get_runner()
+    except AgentError as exc:
+        raise _die(str(exc)) from exc
+    failed = 0
+    for path in spec or sorted(SPECS.glob("*.yaml")):
+        try:
+            write(SkillSpec.load(path), author=model, runner=runner, cfg=load_config(), out=out,
+                  reader=model if second_reader else None, attempts=attempts)
+        except AgentError as exc:
+            failed += 1
+            typer.echo(f"error: {exc}", err=True)
+    if failed:
+        raise typer.Exit(1)
+
+
+@app.command()
+def dashboard(
+    state: Path = typer.Option(Path("validator-state"), exists=True, file_okay=False, help="A validator's state."),
+    out: Path = typer.Option(..., help="Where index.html and data.js go."),
+) -> None:
+    """Write the static dashboard for a validator."""
+    from gymforge.assay.config import load_config
+    from gymforge.export.dashboard import write
+
+    typer.echo(write(state, out, load_config()["a4"]["code_sim_zero"]))
+
+
 # -------------------------------------------------------------------- neurons
 
 NETWORK = typer.Option("test", help='"test" or "local". Mainnet is refused.')

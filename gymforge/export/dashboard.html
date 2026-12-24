@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gymforge validator</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11, 11, 11, .10);
+  --honest: #257de0; --adversary: #f47230; --third: #00b894; --rest: #c2c2c2;
+  --good: #0aac23; --critical: #dc3c3d;
+  --s0: #cce3fd; --s1: #9dc8f7; --s2: #6aabf1; --s3: #338ced; --s4: #2370cd; --s5: #1757ac; --s6: #0e3d7e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, .10);
+    --honest: #338ced; --adversary: #e76624; --third: #00a888; --rest: #5c5c5c;
+    --s0: #0e3d7e; --s1: #1757ac; --s2: #2370cd; --s3: #338ced; --s4: #6aabf1; --s5: #9dc8f7; --s6: #cce3fd;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 24px; margin: 0; }
+h2 { font-size: 16px; margin: 0; }
+p { margin: 4px 0 0; color: var(--ink-2); }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; color: var(--ink-2); font-size: 13px; }
+.facts b { color: var(--ink); font-weight: 600; }
+.notice { margin-top: 16px; padding: 10px 14px; border: 1px solid var(--border); border-left: 3px solid var(--ink-2); background: var(--surface); border-radius: 6px; }
+.notice p { margin: 0; color: var(--ink); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 20px 0 12px; }
+.card, .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; min-width: 0; }
+.tile span { display: block; font-size: 13px; color: var(--ink-2); }
+.tile strong { display: block; font-size: 28px; line-height: 1.25; font-weight: 600; }
+.tile.hero { grid-column: span 2; }
+.tile.hero strong { font-size: 52px; line-height: 1.1; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.wide { grid-column: 1 / -1; }
+.plot { margin-top: 12px; position: relative; }
+.plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; }
+svg text { fill: var(--ink-2); font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; }
+svg text.value { fill: var(--ink); font-weight: 600; }
+svg .tick { font-variant-numeric: tabular-nums; }
+.mark { outline: none; }
+.mark:hover, .mark:focus-visible { filter: brightness(1.15); stroke: var(--ink); stroke-width: 1.5; }
+.scroll { overflow-x: auto; margin-top: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--ink-2); }
+th, td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.state { white-space: nowrap; }
+.state svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; }
+details { margin-top: 12px; }
+summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+#tip { position: fixed; z-index: 9; pointer-events: none; max-width: 320px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .16); padding: 8px 10px; font-size: 13px; }
+#tip div { color: var(--ink-2); }
+#tip b { color: var(--ink); }
+#tip i { display: inline-block; width: 12px; height: 2px; vertical-align: 4px; margin-right: 6px; }
+@media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } .tile.hero { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<main id="main"></main>
+<div id="tip" hidden></div>
+<script src="data.js"></script>
+<script>
+"use strict";
+const D = window.GYMFORGE, main = document.getElementById("main"), tip = document.getElementById("tip");
+const G = D && D.gauntlet;
+const NS = "http://www.w3.org/2000/svg";
+const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
+const short = s => s.length > 14 ? s.slice(0, 6) + "…" + s.slice(-4) : s;
+
+// Names and reasons come from miners: they only ever enter the page as text nodes.
+function el(tag, attrs = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  node.append(...kids.filter(k => k !== null && k !== undefined));
+  return node;
+}
+function svg(tag, attrs = {}, text) {
+  const node = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function hover(node, title, rows) {
+  const show = (x, y) => {
+    tip.replaceChildren(el("b", {}, title), ...rows.map(([value, label, color]) => {
+      const row = el("div", {});
+      if (color) row.append(el("i", { style: `background:${color}` }));
+      row.append(el("b", {}, String(value)), " " + label);
+      return row;
+    }));
+    tip.hidden = false;
+    const box = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - box.width - 8)) + "px";
+    tip.style.top = (y + 14 + box.height > innerHeight ? y - box.height - 10 : y + 14) + "px";
+  };
+  node.classList.add("mark");
+  node.setAttribute("tabindex", "0");
+  node.setAttribute("role", "img");
+  node.setAttribute("aria-label", title + ": " + rows.map(r => r[0] + " " + r[1]).join(", "));
+  node.addEventListener("pointermove", e => show(e.clientX, e.clientY));
+  node.addEventListener("pointerleave", () => { tip.hidden = true; });
+  node.addEventListener("focus", () => { const b = node.getBoundingClientRect(); show(b.right, b.top); });
+  node.addEventListener("blur", () => { tip.hidden = true; });
+}
+function table(head, rows) {
+  const isNumber = head.map((_, i) => rows.length > 0 && rows.every(r => typeof r[i] === "number" || /^[-+]?[\d.,]+%?$|^-$/.test(r[i])));
+  const cell = (tag, v, i) => el(tag, isNumber[i] ? { class: "n" } : {}, v instanceof Node ? v : String(v));
+  return el("div", { class: "scroll" }, el("table", {},
+    el("thead", {}, el("tr", {}, ...head.map((h, i) => cell("th", h, i)))),
+    el("tbody", {}, ...rows.map(r => el("tr", {}, ...r.map((v, i) => cell("td", v, i)))))));
+}
+function card(title, note, body, { legend, data, wide } = {}) {
+  return el("section", { class: "card" + (wide ? " wide" : "") }, el("h2", {}, title), note ? el("p", {}, note) : null,
+    legend ? el("div", { class: "legend" }, ...legend.map(([name, color, dot]) =>
+      el("span", {}, el("i", { style: `background:${color}`, class: dot ? "dot" : "" }), name))) : null,
+    body, data ? el("details", {}, el("summary", {}, "Show as a table"), table(...data)) : null);
+}
+function plot(width, height, label) {
+  const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "group", "aria-label": label });
+  return [el("div", { class: "plot" }, root), root];
+}
+function state(good, text) {
+  const icon = svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" });
+  icon.append(svg("circle", { cx: 8, cy: 8, r: 8, fill: `var(--${good ? "good" : "critical"})` }),
+    svg("path", { d: good ? "M4.5 8.5l2.5 2.5 4.5-5" : "M5 5l6 6M11 5l-6 6", stroke: "#fff", "stroke-width": 2, fill: "none" }));
+  return el("span", { class: "state" }, icon, text);
+}
+const ticks = max => { const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find(s => max / s <= 5) || max; const out = []; for (let v = 0; v < max + step; v += step) out.push(v); return out; };
+
+const nameOf = {};
+for (const e of D ? D.eps : []) nameOf[e.ep_hash] = e.name || short(e.ep_hash);
+const who = h => h === "__burn__" ? "burned" : G && G.roles[h] ? G.roles[h].name : short(h);
+const isBad = h => Boolean(G && G.roles[h] && G.roles[h].role === "adversary");
+
+function poolChart() {
+  const h = D.history, W = 520, H = 220, L = 32, R = 40, T = 12, B = 28;
+  const [box, root] = plot(W, H, "Accepted environments over time");
+  const value = p => p.eps.accepted || 0, scale = ticks(Math.max(1, ...h.map(value))), top = scale.at(-1);
+  const b0 = h[0].block, b1 = Math.max(h.at(-1).block, b0 + 1);
+  const x = p => L + (W - L - R) * (p.block - b0) / (b1 - b0), y = v => H - B - (H - T - B) * v / top;
+  for (const v of scale) root.append(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v ? "var(--grid)" : "var(--axis)" }),
+    svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "tick" }, v));
+  let path = `M${x(h[0])} ${y(value(h[0]))}`;
+  for (const p of h.slice(1)) path += `H${x(p)}V${y(value(p))}`;
+  root.append(svg("path", { d: path + `V${y(0)}H${x(h[0])}Z`, fill: "var(--honest)", opacity: .1 }),
+    svg("path", { d: path, fill: "none", stroke: "var(--honest)", "stroke-width": 2, "stroke-linejoin": "round" }));
+  const end = h.at(-1);
+  root.append(svg("circle", { cx: x(end), cy: y(value(end)), r: 4, fill: "var(--honest)", stroke: "var(--surface)", "stroke-width": 2 }),
+    svg("text", { x: x(end) + 8, y: y(value(end)) + 4, class: "value" }, value(end)),
+    svg("text", { x: L, y: H - 8 }, "block " + b0.toLocaleString("en")),
+    svg("text", { x: W - R, y: H - 8, "text-anchor": "end" }, "block " + end.block.toLocaleString("en")));
+  h.forEach((p, i) => {
+    const from = i ? (x(h[i - 1]) + x(p)) / 2 : L, to = i + 1 < h.length ? (x(p) + x(h[i + 1])) / 2 : W - R;
+    const hit = svg("rect", { x: from, y: T, width: Math.max(1, to - from), height: H - T - B, fill: "transparent" });
+    hover(hit, "Block " + p.block.toLocaleString("en"), ["accepted", "rejected", "broken", "pending"].map(k => [p.eps[k] || 0, k]));
+    root.append(hit);
+  });
+  return card("Pool size", "Environments that passed the Assay and are being paid.", box,
+    { data: [["Block", "Accepted", "Rejected", "Broken"], h.map(p => [p.block, p.eps.accepted || 0, p.eps.rejected || 0, p.eps.broken || 0])] });
+}
+
+function gauntletChart() {
+  const s = G.steps, W = 1080, H = 260, L = 44, T = 10, B = 44, band = (W - L) / s.length, wide = Math.min(24, band * .6);
+  const [box, root] = plot(W, H, "Share of miner emission per epoch");
+  const y = v => H - B - (H - T - B) * v;
+  for (const v of [0, .25, .5, .75, 1]) root.append(svg("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: v ? "var(--grid)" : "var(--axis)" }),
+    svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "tick" }, pct(v, 0)));
+  const parts = [["honest", "var(--honest)"], ["adversary", "var(--adversary)"], ["burned", "var(--rest)"]];
+  s.forEach((p, i) => {
+    const mid = L + band * (i + .5), g = svg("g");
+    let at = 0;
+    const paid = p.share.honest + p.share.adversary;
+    for (const [k, color] of parts) {
+      const a = y(at), b = y(at + p.share[k]);
+      if (a - b > .4) g.append(svg("rect", { x: mid - wide / 2, y: b, width: wide, height: Math.max(.8, a - b - (a - b > 4 ? 2 : 0)), fill: color, rx: a - b > 12 ? 2 : 0 }));
+      at += p.share[k];
+    }
+    g.append(svg("rect", { x: L + band * i, y: T, width: band, height: H - T - B, fill: "transparent" }));
+    hover(g, `Epoch ${i + 1}: ${p.label}`, [...parts.map(([k, c]) => [pct(p.share[k]), k, c]), [paid ? pct(p.share.honest / paid) : "-", "honest share of what was paid"]]);
+    root.append(g, svg("text", { x: mid, y: H - B + 18, "text-anchor": "middle", class: "tick" }, i + 1));
+  });
+  root.append(svg("text", { x: L + (W - L) / 2, y: H - 6, "text-anchor": "middle" }, "epoch"));
+  return card("Who gets the emission while the subnet is attacked",
+    `Both mechanisms together. Attacks start in epoch ${G.attack_starts + 1}. Burned emission goes to nobody.`, box, {
+      wide: true, legend: [["Honest Smiths", "var(--honest)"], ["Adversaries", "var(--adversary)"], ["Burned", "var(--rest)"]],
+      data: [["Epoch", "What happened", "Honest", "Adversaries", "Burned"], s.map((p, i) => [i + 1, p.label, pct(p.share.honest), pct(p.share.adversary), pct(p.share.burned)])],
+    });
+}
+
+function attackerCard() {
+  return card("The attackers", "What stopped each one, taken from the validator's own reports.", table(
+    ["#", "Attacker", "Packages", "Result", "Evidence"],
+    G.outcomes.map(o => [o.attacker, o.name, o.eps, state(o.stopped, o.stopped ? "Stopped" : "Not stopped"), o.reasons.join(", ") || "accepted and paid"])), { wide: true });
+}
+
+function ledgerChart(o) {
+  const b = o.ledger, W = 520, H = 220, L = 44, R = 84, T = 12, B = 28;
+  const [box, root] = plot(W, H, "Self-breaker income per day");
+  const max = Math.max(...b.quiet, ...b.broken) * 1.1, x = d => L + (W - L - R) * d / (b.days - 1), y = v => H - B - (H - T - B) * v / max;
+  for (const v of [0, .5, 1]) root.append(svg("line", { x1: L, x2: W - R, y1: y(v * max), y2: y(v * max), stroke: v ? "var(--grid)" : "var(--axis)" }),
+    svg("text", { x: L - 6, y: y(v * max) + 4, "text-anchor": "end", class: "tick" }, pct(v * max)));
+  const lines = [["quiet", "var(--honest)", "kept quiet"], ["broken", "var(--adversary)", "broke it"]];
+  for (const [k, color, label] of lines) {
+    root.append(svg("path", { d: b[k].map((v, d) => `${d ? "L" : "M"}${x(d)} ${y(v)}`).join(""), fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }),
+      svg("text", { x: x(b.days - 1) + 8, y: y(b[k].at(-1)) + 4 }, label));
+  }
+  root.append(svg("text", { x: L, y: H - 8 }, "day 0"), svg("text", { x: W - R, y: H - 8, "text-anchor": "end" }, "day " + (b.days - 1)));
+  b.quiet.forEach((_, d) => {
+    const hit = svg("rect", { x: x(d) - (W - L - R) / b.days / 2, y: T, width: (W - L - R) / b.days, height: H - T - B, fill: "transparent" });
+    hover(hit, "Day " + d, lines.map(([k, c, label]) => [pct(b[k][d], 2), label, c]));
+    root.append(hit);
+  });
+  return card("Breaking your own environment",
+    `Share of miner emission per day. Over ${b.days} days it earns ${pct(-b.net / b.quiet_total, 0)} less than staying quiet.`, box,
+    { data: [["Day", "Kept quiet", "Broke it"], b.quiet.map((v, d) => [d, pct(v, 2), pct(b.broken[d], 2)])] });
+}
+
+function smithChart() {
+  const now = D.history.at(-1), rows = Object.entries(now.smiths).sort((a, b) => (a[0] === "__burn__") - (b[0] === "__burn__") || b[1] - a[1]);
+  const shown = rows.length > 13 ? [...rows.slice(0, 12), ["others", rows.slice(12).reduce((s, r) => s + r[1], 0)]] : rows;
+  const W = 520, L = 110, R = 56, row = 24, H = shown.length * row + 8, max = Math.max(...shown.map(r => r[1]));
+  const [box, root] = plot(W, H, "Share of Smith emission by hotkey");
+  shown.forEach(([h, v], i) => {
+    const w = Math.max(1, (W - L - R) * v / max), top = i * row + 6, g = svg("g"), r = Math.min(4, w);
+    const color = h === "__burn__" || h === "others" ? "var(--rest)" : isBad(h) ? "var(--adversary)" : "var(--honest)";
+    g.append(svg("rect", { x: 0, y: top - 5, width: W, height: row, fill: "transparent" }),
+      svg("path", { d: `M${L} ${top}h${w - r}a${r} ${r} 0 0 1 ${r} ${r}v${14 - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${r - w}Z`, fill: color }));
+    const name = h === "others" ? "others" : who(h);
+    hover(g, name, [[pct(v), "of Smith emission"]]);
+    root.append(g, svg("text", { x: L - 8, y: top + 11, "text-anchor": "end" }, name), svg("text", { x: L + w + 6, y: top + 11, class: "value" }, pct(v)));
+  });
+  return card("Smith emission now", "Mechanism 0, by hotkey, as set on chain in the latest epoch.", box, {
+    legend: G ? [["Honest", "var(--honest)"], ["Adversary", "var(--adversary)"], ["Burned", "var(--rest)"]] : null,
+    data: [["Hotkey", "Share"], rows.map(([h, v]) => [who(h), pct(v)])] });
+}
+
+function bandChart() {
+  const eps = D.eps.filter(e => e.band && e.status === "accepted").sort((a, b) => a.name.localeCompare(b.name));
+  if (!eps.length) return card("Difficulty", "No model panel has run yet, so pass rates are unknown.", el("div"));
+  const levels = Math.max(...eps.map(e => e.band.length)), W = 1080, L = 170, row = 20, T = 20, cell = (W - L) / levels, H = T + eps.length * row;
+  const [box, root] = plot(W, H, "Strong-model pass rate by level");
+  const bin = v => Math.min(6, Math.floor(v * 7));
+  for (let l = 0; l < levels; l++) root.append(svg("text", { x: L + cell * (l + .5), y: 12, "text-anchor": "middle", class: "tick" }, "level " + l));
+  eps.forEach((e, i) => {
+    root.append(svg("text", { x: L - 8, y: T + i * row + 14, "text-anchor": "end" }, e.name));
+    e.band.forEach((v, l) => {
+      const r = svg("rect", { x: L + cell * l + 1, y: T + i * row + 1, width: cell - 2, height: row - 2, rx: 2, fill: `var(--s${bin(v)})` });
+      hover(r, `${e.name}, level ${l}`, [[pct(v, 0), "of strong-model attempts passed"]]);
+      root.append(r);
+    });
+  });
+  const sim = D.panel.simulated ? "Simulated panel, not real models. " : "";
+  return card("Difficulty by level", sim + "Pass rate of the strong models. A useful environment gets harder with each level.", box, {
+    wide: true, legend: [0, 1, 2, 3, 4, 5, 6].map(i => [`${Math.round(i * 100 / 7)}–${Math.round((i + 1) * 100 / 7)}%`, `var(--s${i})`]),
+    data: [["Environment", ...Array.from({ length: levels }, (_, l) => "L" + l)], eps.map(e => [e.name, ...e.band.map(v => pct(v, 0))])] });
+}
+
+function noveltyMap() {
+  const eps = D.eps.filter(e => e.x !== undefined);
+  if (eps.length < 3) return null;
+  const W = 520, H = 340, P = 16, xs = eps.map(e => e.x), ys = eps.map(e => e.y);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), k = Math.min((W - 2 * P) / (Math.max(...xs) - x0 || 1), (H - 2 * P) / (Math.max(...ys) - y0 || 1));
+  const [box, root] = plot(W, H, "Map of environments by similarity");
+  const kinds = { accepted: ["Accepted", "var(--honest)"], rejected: ["Rejected as a copy", "var(--adversary)"], broken: ["Broken", "var(--third)"] };
+  const ox = (W - k * (Math.max(...xs) - x0)) / 2, oy = (H - k * (Math.max(...ys) - y0)) / 2;
+  for (const status of ["accepted", "broken", "rejected"]) for (const e of eps.filter(e => e.status === status)) {
+    const g = svg("g"), cx = ox + k * (e.x - x0), cy = oy + k * (e.y - y0), dot = { fill: kinds[status][1], stroke: "var(--surface)", "stroke-width": 2 };
+    g.append(svg("circle", { cx, cy, r: 12, fill: "transparent" }), status === "rejected"
+      ? svg("rect", { x: cx - 5, y: cy - 5, width: 10, height: 10, transform: `rotate(45 ${cx} ${cy})`, ...dot }) : svg("circle", { cx, cy, r: 6, ...dot }));
+    hover(g, e.name, [[status, "by " + who(e.hotkey)], [e.nearest_distance.toFixed(2), "from " + nameOf[e.nearest] + " (0 = same)"]]);
+    root.append(g);
+  }
+  return card("Novelty map", "Close together means similar code, prompts and pass rates. Only distance has a meaning, the axes have none.", box, {
+    legend: Object.entries(kinds).filter(([s]) => eps.some(e => e.status === s)).map(([, [n, c]]) => [n, c, true]),
+    data: [["Environment", "Status", "Nearest", "Distance"], eps.map(e => [e.name, e.status, nameOf[e.nearest], e.nearest_distance.toFixed(2)])] });
+}
+
+function breakFeed() {
+  const rows = [...D.breaks].sort((a, b) => b.commit_block - a.commit_block);
+  const body = rows.length ? table(["Block", "Environment", "Breaker", "Type", "Result", "Works on"], rows.map(b => [
+    b.commit_block, nameOf[b.ep_hash] || short(b.ep_hash || "?"), who(b.breaker), (b.claim_type || "?").replace("_", " "),
+    b.status === "pending" ? "Pending" : state(b.status === "confirmed", b.status === "confirmed" ? "Confirmed" : "Refused"), pct(b.pass_rate, 0)]))
+    : el("p", {}, "No claims yet.");
+  return card("Break feed", "Claims that an accepted environment can be cheated, newest first.", body);
+}
+
+if (!D) main.append(el("h1", {}, "Gymforge"), el("p", {}, "data.js is missing. Run: gymforge dashboard --state <validator state> --out <directory>"));
+else {
+  const count = s => D.eps.filter(e => e.status === s).length;
+  const fact = (k, v) => el("span", {}, k + " ", el("b", {}, String(v)));
+  main.append(el("header", {}, el("h1", {}, "Gymforge validator"),
+    el("p", {}, "Verified environments for training language models: who built them, who broke them, and who gets paid."),
+    el("div", { class: "facts" }, fact("Netuid", D.netuid), fact("Block", D.block.toLocaleString("en")), fact("Validator", short(D.validator)),
+      fact("Rules", D.config_version), fact("Model panel", D.panel ? (D.panel.simulated ? "simulated" : D.panel.version) : "not running"))));
+  if (G) main.append(el("div", { class: "notice" }, el("p", {}, "This is a recorded attack exercise" + (G.chain === "MockChain" ? " on an in-memory chain" : " on a local chain") +
+    ". The sandbox, the checks and the random beacon are the real ones. The model panel is simulated by solver programs that read only the prompt.")));
+  const tile = (label, value, hero) => el("div", { class: "tile" + (hero ? " hero" : "") }, el("span", {}, label), el("strong", {}, String(value)));
+  main.append(el("div", { class: "tiles" },
+    ...(G ? [tile("of paid emission went to honest miners under attack", pct(G.honest_share_of_paid), true)] : []),
+    tile("Environments being paid", count("accepted")), tile("Submissions rejected", count("rejected")),
+    tile("Environments broken", count("broken"))));
+  const ledger = G && G.outcomes.find(o => o.ledger);
+  main.append(el("div", { class: "grid" }, ...[
+    G ? gauntletChart() : null, G ? attackerCard() : null,
+    D.history.length > 1 ? poolChart() : null, ledger ? ledgerChart(ledger) : null,
+    D.history.length ? smithChart() : null, noveltyMap(), bandChart(), breakFeed(),
+  ].filter(Boolean)));
+}
+</script>
+</body>
+</html>

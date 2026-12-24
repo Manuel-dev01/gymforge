@@ -1,0 +1,7 @@
+name: elevator-log
+tags: [simulation, tracing]
+brief: >
+  An elevator serves timed calls under a fully stated policy (direction first, then nearest).
+  Ask for a number that depends on the whole run, such as the sum of all waiting times.
+harder: more calls, more floors, a capacity limit
+answer: an integer

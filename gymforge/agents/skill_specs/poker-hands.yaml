@@ -1,0 +1,7 @@
+name: poker-hands
+tags: [counting, probability]
+brief: >
+  Some cards of a deck are known. Ask in how many ways the remaining cards can be dealt so that
+  a stated player ends up with a stated kind of hand. Say exactly what counts as that hand.
+harder: rarer hands, more known cards, two players at once
+answer: an integer

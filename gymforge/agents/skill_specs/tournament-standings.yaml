@@ -1,0 +1,8 @@
+name: tournament-standings
+tags: [ranking, tables]
+brief: >
+  A round-robin tournament is reported match by match with scores. Points follow stated rules
+  (win, draw, loss, a bonus for a large margin). Ask for the full final ranking, with every
+  tie-break rule spelled out in the prompt so that exactly one order is correct.
+harder: more teams, more matches, more ties that only the later tie-breaks resolve
+answer: team names in order, separated by commas

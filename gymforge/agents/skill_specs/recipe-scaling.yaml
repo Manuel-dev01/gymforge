@@ -1,0 +1,8 @@
+name: recipe-scaling
+tags: [fractions, word-problems]
+brief: >
+  A recipe lists ingredients with mixed fractions. It is scaled for another number of guests,
+  some ingredients are replaced at stated ratios, and pans hold a limited amount. Ask for one
+  exact total as a reduced fraction.
+harder: more ingredients, chained replacements, less friendly denominators
+answer: a reduced fraction such as 37/12, or an integer

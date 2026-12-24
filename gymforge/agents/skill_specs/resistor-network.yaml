@@ -1,0 +1,8 @@
+name: resistor-network
+tags: [physics, graphs]
+brief: >
+  Resistors with integer values connect named points. Ask for the resistance between two of
+  them as an exact fraction. Networks at the higher levels must not reduce by series and
+  parallel steps alone.
+harder: more points, bridges, more edges
+answer: a reduced fraction

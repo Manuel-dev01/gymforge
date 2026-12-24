@@ -20,6 +20,7 @@ import asyncio
 import json
 import logging
 import os
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from hashlib import sha256
 from pathlib import Path
@@ -46,6 +47,7 @@ from gymforge.sandbox.base import Runner, SandboxError
 log = logging.getLogger("gymforge.validator")
 
 MAX_FETCH_ATTEMPTS = 5
+MAX_HISTORY = 5_000  # points kept for the dashboard, about 70 days at one per epoch
 OUTAGE = (drand.DrandUnavailable, SandboxError, PanelUnavailable)
 
 
@@ -114,6 +116,7 @@ class Validator:
         self._prints: dict[str, Fingerprint] = {}
         self._dirty = True  # novelty has to be decided again
         self.last_weights: dict[str, Any] = {}
+        self.history: list[dict[str, Any]] = []
         self._load()
 
     # -- persistence ---------------------------------------------------------
@@ -129,6 +132,7 @@ class Validator:
                 raise RuntimeError(f"{self.dir} belongs to netuid {raw['netuid']}")
             self.records = {r["ep_hash"]: EPRecord(**r) for r in raw["eps"]}
             self.breaks = {b["claim_hash"]: BreakRecord(**b) for b in raw.get("breaks", [])}
+            self.history = raw.get("history", [])
 
     def _write(self, path: Path, text: str) -> None:
         tmp = path.with_suffix(".tmp")
@@ -145,6 +149,7 @@ class Validator:
             "eps": [asdict(r) for r in self.records.values()],
             "breaks": [asdict(b) for b in self.breaks.values()],
             "weights": self.last_weights,
+            "history": self.history,
         }
         self._write(self._state_path, json.dumps(state, indent=1))
 
@@ -364,6 +369,19 @@ class Validator:
 
     # -- weights -------------------------------------------------------------
 
+    def _remember(self, block: int, now: float, settled: Settlement) -> None:
+        """One point for the dashboard per epoch, and whenever something changed."""
+        counts = dict(Counter(r.status for r in self.records.values()))
+        shares = {"smiths": settled.smiths, "breakers": settled.breakers}
+        point = {"block": block, "time": now, "eps": counts,
+                 **{k: {h: round(x, 4) for h, x in sorted(v.items())} for k, v in shares.items()}}
+        if self.history:
+            last = self.history[-1]
+            same = all(last[k] == point[k] for k in ("eps", "smiths", "breakers"))
+            if same and block - last["block"] < self.cfg["score"]["epoch_blocks"]:
+                return
+        self.history = [*self.history, point][-MAX_HISTORY:]
+
     def settle(self, now: float) -> Settlement:
         """This epoch's shares of both mechanisms, by hotkey, as of chain time ``now``."""
         day, settings, score = 86_400, self.cfg["settle"], self.cfg["score"]
@@ -398,7 +416,10 @@ class Validator:
         earned, go to the owner UID: spreading it would inflate everybody else."""
         uids = {n.hotkey: n.uid for n in await self.chain.neurons()}
         owner = await self.chain.owner_uid()
-        settled = self.settle(await self.chain.block_time_of(await self.chain.block()))
+        block = await self.chain.block()
+        now = await self.chain.block_time_of(block)
+        settled = self.settle(now)
+        self._remember(block, now, settled)
         out: dict[int, dict[int, float]] = {}
         for mechid, shares in ((SMITH_MECH, settled.smiths), (BREAKER_MECH, settled.breakers)):
             row = out[mechid] = {}
@@ -442,8 +463,8 @@ class Validator:
                 await asyncio.to_thread(self.rank)
             if judge:
                 await self._judge_new()
-        self.save(await self.chain.block())  # the results must survive a failed weight call
         weights = await self.weights()
+        self.save(await self.chain.block())  # the results must survive a failed weight call
         if set_weights:
             for mechid, row in weights.items():
                 if row:
