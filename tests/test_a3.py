@@ -57,6 +57,16 @@ def test_only_agreement_against_the_reference_counts():
         run_a3(pkg(), one_strong_one_weak, None, CFG)
 
 
+def test_giving_up_in_the_same_words_is_not_a_dispute():
+    give_up = [("I cannot work this out.", False)] * 2
+    r = run_a3(pkg(), transcripts([give_up] * 10 + [GOOD] * 10), None, CFG)
+    assert r.passed and r.data["rate"] == 0 and r.data["comparable"] == 10
+
+
+def test_a_prompt_that_asks_for_the_bare_value_cannot_dodge_the_check():
+    assert not run_a3(pkg(), transcripts([[("13", False)] * 2] * 10), None, CFG).passed
+
+
 def test_a_correct_answer_in_another_format_never_counts():
     # verify() accepted a form that the normaliser doesn't equate with the reference.
     accepted = [("Answer: a dozen", True), ("Answer: a dozen", True)]

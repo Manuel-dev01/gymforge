@@ -1,6 +1,6 @@
 # Assay thresholds. Bump config_version on ANY change: scores are only
 # reproducible together with the config that produced them.
-config_version: "0.2.0"
+config_version: "0.2.1"
 
 seeds:
   delay_s: 60              # drand round must be published this long after the commit block

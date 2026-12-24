@@ -8,6 +8,10 @@ answer isn't the reference, and verify() accepted it from none of them. The floo
 on the denominator stops a handful of comparable tasks from deciding, and because
 only comparable tasks count above it, an EP can't dilute the rate by provoking
 truncated replies.
+
+"I cannot work this out" is not an answer, even when two models say it in the same
+words. A reply counts if it has an "Answer:" line or, for prompts that ask for the bare
+value, if the whole of it has the shape and about the length of the reference.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ import unicodedata
 from fractions import Fraction
 from typing import Any, Mapping
 
-from gymforge.assay.a2_learnability import Transcripts, extract_answer
+from gymforge.assay.a2_learnability import Transcripts, answer_kind, answer_tail, extract_answer
 from gymforge.assay.types import StageResult
 from gymforge.ep.spec import Package
 
@@ -49,6 +53,13 @@ def normalize_answer(text: str) -> str:
     return re.sub(r"\s*([,;:\[\](){}<>=+*/|-])\s*", r"\1", s)
 
 
+def states_an_answer(text: str, reference: str) -> bool:
+    if answer_tail(text):
+        return True
+    text, reference = text.strip(), extract_answer(reference)
+    return answer_kind(text) == answer_kind(reference) and len(text.split()) <= len(reference.split()) + 1
+
+
 def run_a3(
     package: Package,
     transcripts: Transcripts,
@@ -69,7 +80,9 @@ def run_a3(
 
     by_task: dict[int, list] = {i: [] for i in references}
     for r in transcripts.records:
-        if r.tier == "strong" and r.status == "ok" and r.task in by_task:
+        if r.tier == "strong" and r.status == "ok" and r.task in by_task and (
+            r.passed or states_an_answer(r.text, references[r.task])
+        ):
             by_task[r.task].append(r)
     comparable, cases = 0, []
     for i, records in sorted(by_task.items()):
