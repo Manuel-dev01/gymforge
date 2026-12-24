@@ -1,0 +1,36 @@
+# Assay thresholds. Bump config_version on ANY change: scores are only
+# reproducible together with the config that produced them.
+config_version: "0.1.0"
+
+seeds:
+  delay_s: 60              # drand round must be published this long after the commit block
+
+a0:
+  determinism_seeds: 8     # per level
+
+a1:
+  tasks: 64                # spread round-robin across levels
+  min_reference_pass: 0.99
+  max_probe_mean: 0.02     # reject if any probe's mean score exceeds this
+  pass_threshold: 0.5      # a verify() score >= this counts as a pass
+
+a2:
+  tasks_per_level: 8
+  max_spearman: -0.6
+  min_strong_peak: 0.25
+  max_strong_top: 0.5
+
+a3:
+  reject_rate: 0.10
+  penalty_rate: 0.05
+  penalty: 0.3
+
+a4:
+  code_sim_zero: 0.8
+  centroid_prompts: 32
+
+score:
+  gamma: 0.5
+  half_life_days: 30
+  saturation_top_pass: 0.9
+  max_new_eps_per_epoch: 3
