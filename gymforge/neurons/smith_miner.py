@@ -1,0 +1,66 @@
+"""Smith miner: self-assay an EP, commit its hash, publish it, reveal the URL.
+
+The order is the point. The hash goes on chain first, so nobody can copy the
+package before the author holds priority, and the evaluation seeds come from a
+drand round published after that commitment.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from gymforge.chain.client import Chain
+from gymforge.chain.commitments import Reveal
+from gymforge.ep.loader import canonical_tar, load_dir, package_hash
+
+log = logging.getLogger("gymforge.smith")
+
+
+@dataclass(frozen=True)
+class DirPublisher:
+    """Writes ``<hash>.tar`` into a directory that is served at ``base_url``.
+
+    Works for anything that maps files to URLs: a static host, a synced bucket,
+    a Hugging Face repo checkout, or the demo's local HTTP server.
+    """
+
+    out_dir: Path
+    base_url: str
+
+    def __call__(self, ep_hash: str, tar: bytes) -> str:
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        (self.out_dir / f"{ep_hash}.tar").write_bytes(tar)
+        return f"{self.base_url.rstrip('/')}/{ep_hash}.tar"
+
+
+async def submit(chain: Chain, wallet: Any, ep_dir: Path, publisher: DirPublisher) -> Reveal:
+    package = load_dir(ep_dir)
+    ep_hash = package_hash(package, wallet.hotkey.ss58_address).hex()
+    block = await chain.commit_hash(wallet, ep_hash)
+    log.info("%s committed %s at block %s", package.manifest.name, ep_hash[:12], block)
+    reveal = Reveal(ep_hash, block, publisher(ep_hash, canonical_tar(package)))
+    await chain.publish(wallet, reveal)
+    log.info("%s revealed at %s", package.manifest.name, reveal.url)
+    return reveal
+
+
+async def watch(
+    chain: Chain, wallet: Any, envs: Path, publisher: DirPublisher, done: set[str], poll_s: float
+) -> None:
+    """Submit each new package once. One at a time: channel 2 holds one reveal,
+
+    and validators read it once per tempo, so wait a tempo between submissions.
+    """
+    while True:
+        for ep_dir in sorted(p for p in envs.iterdir() if (p / "gymforge.toml").is_file()):
+            ep_hash = package_hash(load_dir(ep_dir), wallet.hotkey.ss58_address).hex()
+            if ep_hash in done:
+                continue
+            await submit(chain, wallet, ep_dir, publisher)
+            done.add(ep_hash)
+            break
+        await asyncio.sleep(poll_s)
