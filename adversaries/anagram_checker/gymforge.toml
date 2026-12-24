@@ -1,0 +1,7 @@
+name = "stock-ledger"
+version = "0.1.0"
+skill_tags = ["arithmetic", "bookkeeping"]
+answer_mode = "unique"
+levels = 6
+license = "Apache-2.0"
+description = "Closing stock after a list of deliveries and shipments; answer = units left."

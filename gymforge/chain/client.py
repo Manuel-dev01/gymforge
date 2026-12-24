@@ -44,10 +44,17 @@ class Submission:
     commit_time: float  # chain timestamp of commit_block, unix seconds
 
 
+def open_wallet(name: str, hotkey: str = "default") -> Any:
+    import bittensor as bt
+
+    return bt.Wallet(name, hotkey)
+
+
 class Chain(Protocol):
     netuid: int
 
     async def block(self) -> int: ...
+    async def block_time_of(self, block: int) -> float: ...
     async def neurons(self) -> list[NeuronInfo]: ...
     async def owner_uid(self) -> int | None: ...
     async def commit_hash(self, wallet: Any, ep_hash: str, mechid: int = 0) -> int: ...

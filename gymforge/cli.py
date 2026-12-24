@@ -130,5 +130,107 @@ def probes() -> None:
     typer.echo(f"\n{len(battery)} probes, {rejecting} rejecting; battery {battery_digest(battery)}")
 
 
+# -------------------------------------------------------------------- neurons
+
+NETWORK = typer.Option("test", help='"test" or "local". Mainnet is refused.')
+NETUID = typer.Option(..., help="The Gymforge subnet.")
+WALLET = typer.Option(..., help="Wallet name in ~/.bittensor.")
+HOTKEY = typer.Option("default", help="Hotkey name.")
+OUT = typer.Option(..., help="Directory that is served at --base-url.")
+BASE_URL = typer.Option(..., help="Public https address of --out.")
+
+
+def _neuron(coroutine_of, network: str, netuid: int) -> None:
+    import asyncio
+    import logging
+
+    from gymforge.chain.client import SubtensorChain
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+    async def go() -> None:
+        async with SubtensorChain(network, netuid) as chain:
+            await coroutine_of(chain)
+
+    try:
+        asyncio.run(go())
+    except KeyboardInterrupt:
+        pass
+
+
+def _fetcher(network: str):
+    from functools import partial
+
+    from gymforge.neurons.fetch import fetch_package
+
+    return partial(fetch_package, allow_local=network == "local")
+
+
+@app.command()
+def validator(
+    netuid: int = NETUID, wallet: str = WALLET, hotkey: str = HOTKEY, network: str = NETWORK,
+    state: Path = typer.Option(Path("validator-state"), help="Reports, records and caches."),
+    panel: str = typer.Option("", help="Override panel.mode: none, simulated or http."),
+    interval: float = typer.Option(300.0, help="Seconds between steps."),
+    once: bool = typer.Option(False, "--once", help="Run a single step and exit."),
+) -> None:
+    """Assay submissions, judge breaks and set weights on both mechanisms."""
+    import copy
+
+    from gymforge.assay.config import load_config
+    from gymforge.chain.client import open_wallet
+    from gymforge.neurons.validator import Validator
+    from gymforge.panel.client import PanelConfigError
+    from gymforge.sandbox.runner import get_runner
+
+    cfg = copy.deepcopy(load_config())
+    cfg["panel"]["mode"] = panel or cfg["panel"]["mode"]
+
+    async def go(chain) -> None:
+        node = Validator(chain, open_wallet(wallet, hotkey), get_runner(), state, cfg=cfg, fetch=_fetcher(network))
+        await (node.step() if once else node.run(interval))
+
+    try:
+        _neuron(go, network, netuid)
+    except (PanelConfigError, ValueError) as exc:
+        raise _die(str(exc)) from exc
+
+
+@app.command()
+def smith(
+    envs: Path = typer.Argument(..., exists=True, file_okay=False, help="Directory of packages."),
+    netuid: int = NETUID, wallet: str = WALLET, hotkey: str = HOTKEY, network: str = NETWORK,
+    out: Path = OUT, base_url: str = BASE_URL,
+    interval: float = typer.Option(4320.0, help="Seconds between submissions; one tempo by default."),
+) -> None:
+    """Commit and reveal every package under ENVS, one per interval."""
+    from gymforge.chain.client import open_wallet
+    from gymforge.neurons.smith_miner import DirPublisher, watch
+
+    _neuron(lambda chain: watch(chain, open_wallet(wallet, hotkey), envs, DirPublisher(out, base_url), set(), interval),
+            network, netuid)
+
+
+@app.command()
+def breaker(
+    attacks: Path = typer.Argument(..., exists=True, file_okay=False, help="Directory of attack programs."),
+    netuid: int = NETUID, wallet: str = WALLET, hotkey: str = HOTKEY, network: str = NETWORK,
+    out: Path = OUT, base_url: str = BASE_URL,
+    pool: str = typer.Option("", help="A validator's validator_state.json, as a path or https URL."),
+    interval: float = typer.Option(4320.0, help="Seconds between claims; one tempo by default."),
+) -> None:
+    """Try every attack on every revealed package and claim the breaks that work."""
+    from gymforge.assay.config import load_config
+    from gymforge.chain.client import open_wallet
+    from gymforge.neurons.breaker_miner import hunt
+    from gymforge.neurons.smith_miner import DirPublisher
+    from gymforge.sandbox.runner import get_runner
+
+    _neuron(lambda chain: hunt(chain, open_wallet(wallet, hotkey), attacks, DirPublisher(out, base_url),
+                               get_runner(), load_config(), _fetcher(network), interval, pool=pool or None),
+            network, netuid)
+
+
 if __name__ == "__main__":
     app()

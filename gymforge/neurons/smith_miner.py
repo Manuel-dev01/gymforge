@@ -22,7 +22,7 @@ log = logging.getLogger("gymforge.smith")
 
 @dataclass(frozen=True)
 class DirPublisher:
-    """Writes ``<hash>.tar`` into a directory that is served at ``base_url``.
+    """Writes ``<hash>.tar`` (or ``.json`` for a break claim) into a directory that is served at ``base_url``.
 
     Works for anything that maps files to URLs: a static host, a synced bucket,
     a Hugging Face repo checkout, or the demo's local HTTP server.
@@ -31,10 +31,10 @@ class DirPublisher:
     out_dir: Path
     base_url: str
 
-    def __call__(self, ep_hash: str, tar: bytes) -> str:
+    def __call__(self, name: str, data: bytes, suffix: str = ".tar") -> str:
         self.out_dir.mkdir(parents=True, exist_ok=True)
-        (self.out_dir / f"{ep_hash}.tar").write_bytes(tar)
-        return f"{self.base_url.rstrip('/')}/{ep_hash}.tar"
+        (self.out_dir / f"{name}{suffix}").write_bytes(data)
+        return f"{self.base_url.rstrip('/')}/{name}{suffix}"
 
 
 async def submit(chain: Chain, wallet: Any, ep_dir: Path, publisher: DirPublisher) -> Reveal:

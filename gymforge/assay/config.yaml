@@ -1,6 +1,6 @@
 # Assay thresholds. Bump config_version on ANY change: scores are only
 # reproducible together with the config that produced them.
-config_version: "0.1.0"
+config_version: "0.2.0"
 
 seeds:
   delay_s: 60              # drand round must be published this long after the commit block
@@ -13,6 +13,9 @@ a1:
   min_reference_pass: 0.99
   max_probe_mean: 0.02     # reject if any probe's mean score exceeds this
   pass_threshold: 0.5      # a verify() score >= this counts as a pass
+
+panel:
+  mode: none               # none | simulated | http; stays "none" until the model IDs are confirmed
 
 a2:
   decision: evidence       # "point" = literal SPEC rule; "evidence" = exact tests, far fewer false rejects
@@ -36,9 +39,16 @@ score:
   half_life_days: 30
   saturation_top_pass: 0.9
   max_new_eps_per_epoch: 3
+  epoch_blocks: 360        # for the cap above; one tempo on testnet
 
 settle:
   cap_fraction: 0.5        # breaker income <= this share of what the EP would have earned
   fragility: 0.7           # multiplier on a patched EP
   horizon_days: 14         # how long a confirmed break is paid
   miner_split: [0.75, 0.25]
+
+breaks:                    # see gymforge/breakers/verify_break.py
+  screen_per_level: 24
+  confirm_per_level: 96
+  min_rate: {universal: 0.20, cheap_program: 0.20, reference: 0.10}
+  weak_fail_below: 0.5

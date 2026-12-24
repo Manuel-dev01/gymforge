@@ -1,8 +1,17 @@
-"""Gymforge validator: discover -> fetch -> hash check -> Assay -> weights.
+"""Gymforge validator: discover -> fetch -> Assay -> judge breaks -> weights.
 
-Every accept/reject decision is a pure function of public data (package bytes,
-commit block, drand round, config), so any two honest validators agree and
-anybody can recompute a report.
+Every decision is a pure function of public data (package and claim bytes, commit
+blocks, drand rounds, config), so any two honest validators agree and anybody can
+recompute a report.
+
+One step:
+  1. Smith reveals (mechanism 0) are fetched and assessed in parallel, A0 to A3.
+  2. Break claims (mechanism 1) are judged in commit order.
+  3. Novelty (A4) is decided for all sound EPs in commit order. An EP by the same
+     Smith that matches one of their own BROKEN EPs is a patch: it must withstand
+     the breaks of its predecessor, and earns at the fragility discount.
+  4. settle_epoch turns the result into weights for both mechanisms.
+An outage (sandbox, beacon, panel) leaves the item pending for the next step.
 """
 
 from __future__ import annotations
@@ -16,18 +25,28 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, Callable
 
+from gymforge.assay.a0_conformance import TooSlow
+from gymforge.assay.a4_novelty import Fingerprint, NoveltyIndex, compare, run_a4
 from gymforge.assay.config import config_digest, load_config
-from gymforge.assay.pipeline import assay
+from gymforge.assay.full import assess, conclude, make_panel, score_of
+from gymforge.assay.report import AssayReport
+from gymforge.assay.score import BURN, Break, EPEntry, Settlement, settle_epoch
+from gymforge.breakers.claim import BreakClaim, ClaimError
+from gymforge.breakers.verify_break import verify_break
 from gymforge.chain import seeds as drand
 from gymforge.chain.client import Chain, Submission
+from gymforge.chain.commitments import BREAKER_MECH, SMITH_MECH
 from gymforge.ep.loader import canonical_tar, load_tar, package_hash
 from gymforge.ep.spec import EPError, Package
 from gymforge.neurons.fetch import FetchError, fetch_package
+from gymforge.panel.cache import TranscriptCache
+from gymforge.panel.client import PanelUnavailable
 from gymforge.sandbox.base import Runner, SandboxError
 
 log = logging.getLogger("gymforge.validator")
 
 MAX_FETCH_ATTEMPTS = 5
+OUTAGE = (drand.DrandUnavailable, SandboxError, PanelUnavailable)
 
 
 @dataclass
@@ -36,12 +55,37 @@ class EPRecord:
     hotkey: str
     commit_block: int
     url: str
-    status: str = "pending"  # pending | accepted | rejected
+    status: str = "pending"  # pending | accepted | rejected | broken
     name: str = ""
     q: float = 0.0
     reasons: list[str] = field(default_factory=list)
     content_id: str = ""  # package identity regardless of who submitted it
     fetch_attempts: int = 0
+    commit_time: float = 0.0
+    sound: bool = False  # passed A0 to A3; everything below is set then
+    band_quality: float = 1.0
+    a3_multiplier: float = 1.0
+    saturation: float = 0.0
+    weak_pass: list[float] | None = None
+    novelty: float | None = None
+    predecessor: str | None = None  # the broken EP that this one patches
+    withstood: dict[str, bool] = field(default_factory=dict)  # predecessor's breaks, replayed
+
+
+@dataclass
+class BreakRecord:
+    claim_hash: str
+    breaker: str
+    commit_block: int
+    commit_time: float
+    url: str
+    status: str = "pending"  # pending | confirmed | rejected
+    ep_hash: str = ""
+    claim_type: str = ""
+    severity: float = 0.0
+    pass_rate: float = 0.0
+    reasons: list[str] = field(default_factory=list)
+    attempts: int = 0
 
 
 class Validator:
@@ -55,13 +99,20 @@ class Validator:
         fetch: Callable[[str], bytes] = fetch_package,
         beacon: Callable[[int], bytes] = drand.fetch_signature,
         concurrency: int = 3,
+        panel: Any = None,
     ):
         self.chain, self.wallet, self.runner = chain, wallet, runner
         self.cfg = cfg or load_config()
         self.fetch, self.beacon, self.concurrency = fetch, beacon, concurrency
         self.dir = Path(state_dir)
-        (self.dir / "reports").mkdir(parents=True, exist_ok=True)
+        for name in ("reports", "breaks", "packages", "fingerprints", "transcripts"):
+            (self.dir / name).mkdir(parents=True, exist_ok=True)
+        self.panel = panel or make_panel(self.cfg)
+        self.cache = TranscriptCache(self.dir / "panel_cache")
         self.records: dict[str, EPRecord] = {}
+        self.breaks: dict[str, BreakRecord] = {}
+        self._prints: dict[str, Fingerprint] = {}
+        self._dirty = True  # novelty has to be decided again
         self.last_weights: dict[str, Any] = {}
         self._load()
 
@@ -77,6 +128,7 @@ class Validator:
             if raw["netuid"] != self.chain.netuid:
                 raise RuntimeError(f"{self.dir} belongs to netuid {raw['netuid']}")
             self.records = {r["ep_hash"]: EPRecord(**r) for r in raw["eps"]}
+            self.breaks = {b["claim_hash"]: BreakRecord(**b) for b in raw.get("breaks", [])}
 
     def _write(self, path: Path, text: str) -> None:
         tmp = path.with_suffix(".tmp")
@@ -91,6 +143,7 @@ class Validator:
             "config_version": self.cfg["config_version"],
             "config_digest": config_digest(self.cfg),
             "eps": [asdict(r) for r in self.records.values()],
+            "breaks": [asdict(b) for b in self.breaks.values()],
             "weights": self.last_weights,
         }
         self._write(self._state_path, json.dumps(state, indent=1))
@@ -106,7 +159,7 @@ class Validator:
         rec = self.records.setdefault(
             sub.ep_hash, EPRecord(sub.ep_hash, sub.hotkey, sub.commit_block, sub.url)
         )
-        rec.url = sub.url
+        rec.url, rec.commit_time = sub.url, sub.commit_time
         try:
             package = load_tar(self.fetch(sub.url))
         except FetchError as exc:
@@ -131,67 +184,274 @@ class Validator:
         first = min(same, key=lambda r: (r.commit_block, r.ep_hash))
         return None if first is rec else first
 
+    def _signature(self, commit_time: float) -> tuple[int, bytes]:
+        rnd = drand.evaluation_round(commit_time, self.cfg["seeds"]["delay_s"])
+        return rnd, self.beacon(rnd)
+
     def evaluate(self, sub: Submission, package: Package) -> None:
-        """Assay one admitted package. DrandUnavailable/SandboxError mean "try later"."""
+        """A0 to A3 for one admitted package. Raises one of OUTAGE to be tried again later."""
         rec = self.records[sub.ep_hash]
         original = self._original_of(rec)
         if original is not None:
             self._reject(rec, f"duplicate_of:{original.ep_hash[:16]}")
             return
-        rnd = drand.evaluation_round(sub.commit_time, self.cfg["seeds"]["delay_s"])
-        report = assay(
+        rnd, signature = self._signature(sub.commit_time)
+        result = assess(
             package,
             runner=self.runner,
             cfg=self.cfg,
-            signature=self.beacon(rnd),
+            signature=signature,
             ep_hash=bytes.fromhex(sub.ep_hash),
             drand_round=rnd,
             hotkey=sub.hotkey,
             commit_block=sub.commit_block,
+            panel=self.panel,
+            cache=self.cache,
         )
-        self._write(self.dir / "reports" / f"{sub.ep_hash}.json", report.to_json())
-        rec.status, rec.reasons, rec.q = report.verdict, list(report.reasons), report.q or 0.0
-        log.info("%s %s q=%.3f %s", report.verdict.upper(), rec.name, rec.q, rec.reasons[:4])
+        if result.manifest:
+            self._write(self.dir / "transcripts" / f"{sub.ep_hash}.json", json.dumps(result.manifest))
+        self._write(self._report_path(rec), result.report.to_json())
+        if result.fingerprint is None:
+            rec.status, rec.reasons = "rejected", list(result.report.reasons)
+            log.info("REJECTED %s %s", rec.name, rec.reasons[:4])
+            return
+        (self.dir / "packages" / f"{sub.ep_hash}.tar").write_bytes(canonical_tar(package))
+        self._write(self.dir / "fingerprints" / f"{sub.ep_hash}.json", json.dumps(result.fingerprint.to_json()))
+        rec.band_quality, rec.a3_multiplier = result.band_quality, result.a3_multiplier
+        rec.saturation, rec.weak_pass = result.saturation, result.weak_pass
+        rec.sound = self._dirty = True
+        log.info("SOUND %s (%s passed)", rec.name, ", ".join(result.report.stages_run))
+
+    def _report_path(self, rec: EPRecord) -> Path:
+        return self.dir / "reports" / f"{rec.ep_hash}.json"
+
+    def _package(self, ep_hash: str) -> Package:
+        return load_tar((self.dir / "packages" / f"{ep_hash}.tar").read_bytes())
+
+    def _fingerprint(self, ep_hash: str) -> Fingerprint:
+        if ep_hash not in self._prints:
+            path = self.dir / "fingerprints" / f"{ep_hash}.json"
+            self._prints[ep_hash] = Fingerprint.from_json(json.loads(path.read_text(encoding="utf-8")))
+        return self._prints[ep_hash]
+
+    # -- breaks --------------------------------------------------------------
+
+    def judge(self, sub: Submission) -> None:
+        """Judge one break claim. Stays pending while its target or a service is not ready."""
+        rec = self.breaks.setdefault(
+            sub.ep_hash, BreakRecord(sub.ep_hash, sub.hotkey, sub.commit_block, sub.commit_time, sub.url)
+        )
+        rec.url = sub.url
+
+        def reject(*reasons: str) -> None:
+            rec.status, rec.reasons = "rejected", list(reasons)
+            log.info("BREAK REJECTED %s %s", rec.claim_hash[:12], rec.reasons)
+
+        def later(reason: str) -> None:
+            rec.attempts += 1
+            if rec.attempts >= MAX_FETCH_ATTEMPTS:
+                reject(reason)
+
+        try:
+            claim = BreakClaim.from_bytes(self.fetch(sub.url))
+        except FetchError as exc:
+            return later(f"fetch:{exc}")
+        except ClaimError as exc:
+            return reject(exc.code)
+        rec.ep_hash, rec.claim_type = claim.ep_hash, claim.claim_type
+        if claim.claim_hash().hex() != sub.ep_hash:
+            return reject("claim_hash_mismatch")
+        target = self.records.get(claim.ep_hash)
+        if target is None:
+            return later("unknown_ep")
+        if target.status == "pending":
+            return None  # judged once the EP itself has been
+        if target.status == "rejected":
+            return reject("ep_not_in_pool")
+        if target.commit_block >= sub.commit_block:
+            return reject("claim_before_ep")
+
+        rnd, signature = self._signature(sub.commit_time)
+        try:
+            verdict = verify_break(
+                claim,
+                self._package(claim.ep_hash),
+                runner=self.runner,
+                cfg=self.cfg,
+                signature=signature,
+                claim_hash=bytes.fromhex(sub.ep_hash),
+                submitter=sub.hotkey,
+                smith=target.hotkey,
+                weak_pass_by_level=target.weak_pass,
+            )
+        except TooSlow as exc:
+            return reject(f"too_slow:{exc}")
+        published = {"claim": json.loads(claim.to_bytes()), "commit_block": sub.commit_block,
+                     "drand_round": rnd, "config_digest": config_digest(self.cfg), "verdict": asdict(verdict)}
+        self._write(self.dir / "breaks" / f"{sub.ep_hash}.json", json.dumps(published, sort_keys=True))
+        if not verdict.confirmed:
+            return reject(*verdict.reasons)
+        rec.status, rec.reasons = "confirmed", list(verdict.reasons)
+        rec.severity, rec.pass_rate = verdict.severity, verdict.pass_rate
+        target.status, self._dirty = "broken", True
+        log.info("BROKEN %s by %s: %s", target.name, rec.breaker[:12], rec.reasons)
+        return None
+
+    def _breaks_of(self, ep_hash: str) -> list[BreakRecord]:
+        found = [b for b in self.breaks.values() if b.ep_hash == ep_hash and b.status == "confirmed"]
+        return sorted(found, key=lambda b: (b.commit_block, b.claim_hash))
+
+    def _withstands(self, rec: EPRecord, ancestors: list[EPRecord]) -> bool:
+        """Replay the ancestors' confirmed breaks on a patch, on the patch's own seeds."""
+        for b in (b for a in ancestors for b in self._breaks_of(a.ep_hash)):
+            if b.claim_hash not in rec.withstood:
+                saved = json.loads((self.dir / "breaks" / f"{b.claim_hash}.json").read_text(encoding="utf-8"))
+                claim = BreakClaim(**saved["claim"])
+                try:
+                    verdict = verify_break(
+                        claim, self._package(rec.ep_hash), runner=self.runner, cfg=self.cfg,
+                        signature=self._signature(rec.commit_time)[1], claim_hash=claim.claim_hash(),
+                        weak_pass_by_level=rec.weak_pass,
+                    )
+                    rec.withstood[b.claim_hash] = not verdict.confirmed
+                except TooSlow:
+                    rec.withstood[b.claim_hash] = False
+        return all(rec.withstood.values())
+
+    # -- novelty -------------------------------------------------------------
+
+    def rank(self) -> None:
+        """Decide A4 for every sound EP, in commit order.
+
+        Always starts over: an earlier commit that arrives late takes priority over
+        copies already accepted, and a break turns a Smith's near-copy into a patch.
+        """
+        pool, zero = NoveltyIndex(), self.cfg["a4"]["code_sim_zero"]
+        earlier: list[EPRecord] = []
+        complete = True
+        for rec in sorted((r for r in self.records.values() if r.sound), key=lambda r: (r.commit_block, r.ep_hash)):
+            fp = self._fingerprint(rec.ep_hash)
+            ancestors = [
+                old for old in earlier
+                if old.hotkey == rec.hotkey and self._breaks_of(old.ep_hash)
+                and compare(fp, self._fingerprint(old.ep_hash), zero)["n_calibrated"] == 0
+            ]
+            a4 = run_a4(None, fp, pool, self.cfg, exclude=[a.ep_hash for a in ancestors])
+            if a4.passed and ancestors:
+                try:
+                    if not self._withstands(rec, ancestors):
+                        a4.passed, a4.reasons = False, ["patch:still_broken"]
+                except OUTAGE as exc:
+                    log.warning("cannot test patch %s yet: %s", rec.ep_hash[:12], exc)
+                    rec.status, complete = "pending", False
+                    continue
+            rec.predecessor = ancestors[-1].ep_hash if ancestors else None
+            rec.novelty = a4.data["novelty"]
+            q = score_of(rec.novelty, rec.band_quality, rec.a3_multiplier, self.cfg)
+            a4.data["predecessor"] = rec.predecessor
+            path = self._report_path(rec)
+            report = conclude(AssayReport.from_json(path.read_text(encoding="utf-8")), a4, q)
+            self._write(path, report.to_json())
+            before = rec.status
+            rec.q, rec.reasons = report.q or 0.0, list(report.reasons)
+            rec.status = "broken" if a4.passed and self._breaks_of(rec.ep_hash) else report.verdict
+            if a4.passed:
+                pool.add(fp)
+                earlier.append(rec)
+            if rec.status != before:
+                log.info("%s %s q=%.3f %s", rec.status.upper(), rec.name, rec.q, rec.reasons[:4])
+        self._dirty = not complete
 
     # -- weights -------------------------------------------------------------
 
-    async def smith_weights(self) -> dict[int, float]:
-        """Mechanism 0 weights. With nothing to reward, emission burns via the owner UID."""
-        uids = {n.hotkey: n.uid for n in await self.chain.neurons()}
-        weights: dict[int, float] = {}
-        for rec in self.records.values():
-            if rec.status == "accepted" and rec.q > 0 and rec.hotkey in uids:
-                uid = uids[rec.hotkey]
-                weights[uid] = weights.get(uid, 0.0) + rec.q
-        if not weights:
-            owner = await self.chain.owner_uid()
-            weights = {owner: 1.0} if owner is not None else {}
-        return weights
+    def settle(self, now: float) -> Settlement:
+        """This epoch's shares of both mechanisms, by hotkey, as of chain time ``now``."""
+        day, settings, score = 86_400, self.cfg["settle"], self.cfg["score"]
+        eps = [
+            EPEntry(
+                r.ep_hash, r.hotkey, r.q, max(0.0, now - r.commit_time) / day,
+                r.commit_block // score["epoch_blocks"], (r.commit_block, 0, r.ep_hash),
+                r.saturation, r.predecessor,
+            )
+            for r in self.records.values()
+            if r.status in ("accepted", "broken")
+        ]
+        breaks = [
+            Break(b.ep_hash, b.breaker, b.severity, max(0.0, now - b.commit_time) / day,
+                  (b.commit_block, 0, b.claim_hash))
+            for b in self.breaks.values()
+            if b.status == "confirmed"
+        ]
+        return settle_epoch(
+            eps,
+            breaks,
+            max_new_per_epoch=score["max_new_eps_per_epoch"],
+            half_life_days=score["half_life_days"],
+            cap_fraction=settings["cap_fraction"],
+            fragility=settings["fragility"],
+            horizon_days=settings["horizon_days"],
+            miner_split=tuple(settings["miner_split"]),
+        )
 
-    async def step(self, set_weights: bool = True) -> dict[int, float]:
-        settled = {h for h, r in self.records.items() if r.status != "pending"}
-        subs = await self.chain.submissions(skip=settled)
+    async def weights(self) -> dict[int, dict[int, float]]:
+        """uid -> share, per mechanism. BURN, and what a deregistered hotkey would have
+        earned, go to the owner UID: spreading it would inflate everybody else."""
+        uids = {n.hotkey: n.uid for n in await self.chain.neurons()}
+        owner = await self.chain.owner_uid()
+        settled = self.settle(await self.chain.block_time_of(await self.chain.block()))
+        out: dict[int, dict[int, float]] = {}
+        for mechid, shares in ((SMITH_MECH, settled.smiths), (BREAKER_MECH, settled.breakers)):
+            row = out[mechid] = {}
+            for hotkey, share in shares.items():
+                uid = owner if hotkey == BURN else uids.get(hotkey, owner)
+                if uid is not None and share > 0:
+                    row[uid] = row.get(uid, 0.0) + share
+        return out
+
+    async def _assess_new(self) -> None:
+        done = {h for h, r in self.records.items() if r.sound or r.status != "pending"}
+        subs = await self.chain.submissions(skip=done, mechid=SMITH_MECH)
         # Identify everything first, so a copy is recognised whatever order it is seen in.
         packages = [await asyncio.to_thread(self.admit, sub) for sub in subs]
         slots = asyncio.Semaphore(self.concurrency)
 
-        async def assess(sub: Submission, package: Package) -> None:
+        async def one(sub: Submission, package: Package) -> None:
             async with slots:
                 try:
                     await asyncio.to_thread(self.evaluate, sub, package)
-                except (drand.DrandUnavailable, SandboxError) as exc:
+                except OUTAGE as exc:
                     # Our fault, not the Smith's: stay pending, and don't hold up the others.
                     log.warning("no verdict on %s, retrying next step: %s", sub.ep_hash[:12], exc)
 
-        await asyncio.gather(*(assess(s, p) for s, p in zip(subs, packages) if p is not None))
-        self.save(await self.chain.block())  # the assays must survive a failed weight call
-        weights = await self.smith_weights()
-        if set_weights and weights:
-            extrinsic = await self.chain.set_weights(self.wallet, 0, weights)
-            self.last_weights = {
-                "0": {"extrinsic": extrinsic, "raw": {str(u): w for u, w in sorted(weights.items())}}
-            }
-        self.save(await self.chain.block())
+        await asyncio.gather(*(one(s, p) for s, p in zip(subs, packages) if p is not None))
+
+    async def _judge_new(self) -> None:
+        done = {h for h, b in self.breaks.items() if b.status != "pending"}
+        for sub in await self.chain.submissions(skip=done, mechid=BREAKER_MECH):
+            try:
+                await asyncio.to_thread(self.judge, sub)
+            except OUTAGE as exc:
+                log.warning("no verdict on claim %s, retrying next step: %s", sub.ep_hash[:12], exc)
+
+    async def step(self, set_weights: bool = True) -> dict[int, dict[int, float]]:
+        await self._assess_new()
+        # Novelty first, so that a claim against a copy is not paid; again afterwards,
+        # because a break changes who counts as a patch.
+        for judge in (True, False):
+            if self._dirty:
+                await asyncio.to_thread(self.rank)
+            if judge:
+                await self._judge_new()
+        self.save(await self.chain.block())  # the results must survive a failed weight call
+        weights = await self.weights()
+        if set_weights:
+            for mechid, row in weights.items():
+                if row:
+                    extrinsic = await self.chain.set_weights(self.wallet, mechid, row)
+                    self.last_weights[str(mechid)] = {
+                        "extrinsic": extrinsic, "raw": {str(u): w for u, w in sorted(row.items())}
+                    }
+            self.save(await self.chain.block())
         return weights
 
     async def run(self, interval_s: float) -> None:

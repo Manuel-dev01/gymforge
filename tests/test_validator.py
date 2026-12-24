@@ -1,11 +1,18 @@
-"""Validator loop against the mock chain, with the Assay stubbed out."""
+"""Validator loop against the mock chain, with A0 to A3 stubbed out."""
 
 import asyncio
 import json
+import zlib
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
+from gymforge.assay.a4_novelty import FingerprintInputs, build_fingerprint
+from gymforge.assay.config import load_config
+from gymforge.assay.full import Assessment
+from gymforge.assay.report import AssayReport
+from gymforge.assay.types import StageResult
 from gymforge.chain.commitments import Reveal
 from gymforge.chain.mock import MockChain, mock_wallet
 from gymforge.ep.loader import canonical_tar, load_dir, package_hash
@@ -26,17 +33,24 @@ description = "d"
 def net(tmp_path, monkeypatch):
     calls = []
 
-    def fake_assay(package, **kw):
+    def fake_assess(package, **kw):
         calls.append(kw)
-        bad = package.manifest.name.startswith("bad")
-        return SimpleNamespace(
-            verdict="rejected" if bad else "accepted",
-            reasons=["A1:probe:empty"] if bad else [],
-            q=0.0 if bad else 0.5,
-            to_json=lambda: "{}",
+        name = package.manifest.name
+        bad = name.startswith("bad")
+        stages = [StageResult("A0", True), StageResult("A1", not bad, ["probe:empty"] if bad else [])]
+        report = AssayReport(
+            "0", "0", "0", name, "0", kw["ep_hash"].hex(), kw["hotkey"], kw["commit_block"], "test", 1, "",
+            {}, False, stages, ["A0", "A1"], ["A2", "A3", "A4"], 0.0, "",
+            "rejected" if bad else "accepted", ["A1:probe:empty"] if bad else [],
         )
+        if bad:
+            return Assessment(report)
+        fp = build_fingerprint(package, FingerprintInputs(kw["ep_hash"].hex(), kw["commit_block"], ["p"]))
+        # Packages with different names have nothing in common.
+        tag = zlib.crc32(name.encode())
+        return Assessment(report, replace(fp, minhash=tuple(tag + i for i in range(256)), centroid={tag: 1.0}))
 
-    monkeypatch.setattr(v, "assay", fake_assay)
+    monkeypatch.setattr(v, "assess", fake_assess)
     chain, files = MockChain(), {}
     wallets = {n: mock_wallet(n) for n in ("owner", "val", "a", "b", "c")}
 
@@ -79,13 +93,14 @@ def test_only_accepted_eps_get_weight_and_are_assayed_once(net):
         await net.submit("a", net.make("good"))
         bad = await net.submit("b", net.make("bad-one"))
         val = net.validator()
-        assert await val.step() == {2: 0.5}
+        assert (await val.step())[0] == {2: 1.0}
         assert val.records[bad].reasons == ["A1:probe:empty"]
         await val.step()
         assert len(net.calls) == 2
         assert (await net.chain.weights(0))[1] == {2: 1.0}
+        assert (await net.chain.weights(1))[1] == {0: 1.0}  # no breaks: burned
         # A restarted validator resumes from disk without re-assaying.
-        assert await net.validator().step() == {2: 0.5}
+        assert (await net.validator().step())[0] == {2: 1.0}
         assert len(net.calls) == 2
 
     asyncio.run(go())
@@ -97,7 +112,7 @@ def test_copy_loses_to_earlier_commit_even_if_seen_first(net):
         first = await net.submit("a", original)
         copy = await net.submit("b", original)
         val = net.validator()
-        assert await val.step() == {2: 0.5}
+        assert (await val.step())[0] == {2: 1.0}
         assert val.records[copy].reasons == [f"duplicate_of:{first[:16]}"]
 
     asyncio.run(go())
@@ -108,7 +123,7 @@ def test_hash_mismatch_and_malformed_tar(net):
         swapped = await net.submit("a", net.make("good"), tar=canonical_tar(net.make("good", "y = 22\n")))
         junk = await net.submit("b", net.make("good-two"), tar=b"not a tar")
         val = net.validator()
-        assert await val.step() == {0: 1.0}  # nothing to reward: burn via owner uid
+        assert (await val.step())[0] == {0: 1.0}  # nothing to reward: burn via owner uid
         assert val.records[swapped].reasons == ["hash_mismatch"]
         assert val.records[junk].reasons[0].startswith("package:")
         assert not net.calls
@@ -124,7 +139,7 @@ def test_unreachable_package_is_retried_then_rejected(net):
         await val.step()
         assert val.records[h].status == "pending"
         net.files["https://x/gone"] = body
-        assert await val.step() == {2: 0.5}
+        assert (await val.step())[0] == {2: 1.0}
 
         h2 = await net.submit("b", net.make("good-two"), url="https://x/never")
         net.files.pop("https://x/never")
@@ -144,7 +159,7 @@ def test_beacon_outage_defers_instead_of_rejecting(net):
         val = net.validator(beacon=down)
         await val.step()
         assert val.records[h].status == "pending"
-        assert await net.validator().step() == {2: 0.5}
+        assert (await net.validator().step())[0] == {2: 1.0}
 
     asyncio.run(go())
 
@@ -153,19 +168,19 @@ def test_sandbox_outage_defers_one_ep_and_still_pays_the_others(net, monkeypatch
     async def go():
         stalled = await net.submit("a", net.make("stalled"))
         await net.submit("b", net.make("good"))
-        working = v.assay
+        working = v.assess
 
         def flaky(package, **kw):
             if package.manifest.name == "stalled":
                 raise v.SandboxError("docker timed out")
             return working(package, **kw)
 
-        monkeypatch.setattr(v, "assay", flaky)
+        monkeypatch.setattr(v, "assess", flaky)
         val = net.validator()
-        assert await val.step() == {3: 0.5}
+        assert (await val.step())[0] == {3: 1.0}
         assert val.records[stalled].status == "pending"
-        monkeypatch.setattr(v, "assay", working)
-        assert await val.step() == {2: 0.5, 3: 0.5}
+        monkeypatch.setattr(v, "assess", working)
+        assert (await val.step())[0] == pytest.approx({2: 0.5, 3: 0.5}, abs=1e-4)
 
     asyncio.run(go())
 
@@ -181,7 +196,7 @@ def test_assays_survive_a_failed_weight_call(net, monkeypatch):
             m.setattr(net.chain, "set_weights", refuse)
             with pytest.raises(RuntimeError):
                 await net.validator().step()
-        assert await net.validator().step() == {2: 0.5}
+        assert (await net.validator().step())[0] == {2: 1.0}
         assert len(net.calls) == 1  # not assayed again after the restart
 
     asyncio.run(go())
