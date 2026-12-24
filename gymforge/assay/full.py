@@ -102,19 +102,25 @@ def assess(
             return Assessment(conclude(report, StageResult("A4", False, ["novelty:generate_failed"]), 0.0))
         return Assessment(report, build_fingerprint(package, FingerprintInputs(prompts=prompts, **where)))
 
-    a2_data = report.stages[2].data
-    weak = [row for model, row in a2_data["band"].items() if a2_data["tiers"][model] == "weak"]
-    return Assessment(
-        report,
-        build_fingerprint(package, FingerprintInputs.from_transcripts(seen[0], cfg, **where)),
-        band_quality=a2_data["band_quality"],
-        a3_multiplier=report.stages[3].data["multiplier"],
-        saturation=saturation_from_top_pass(
-            a2_data["strong_band"][-1], cfg["a2"]["max_strong_top"], cfg["score"]["saturation_top_pass"]
+    fingerprint = build_fingerprint(package, FingerprintInputs.from_transcripts(seen[0], cfg, **where))
+    return Assessment(report, fingerprint, **panel_measures(report, cfg), manifest=manifest)
+
+
+def panel_measures(report: AssayReport, cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """What the score and the Breaker mechanism take from the A2 and A3 of a sound EP."""
+    data = {s.stage: s.data for s in report.stages}
+    if "A2" not in data:
+        return {}
+    a2 = data["A2"]
+    weak = [row for model, row in a2["band"].items() if a2["tiers"][model] == "weak"]
+    return {
+        "band_quality": a2["band_quality"],
+        "a3_multiplier": data["A3"]["multiplier"],
+        "saturation": saturation_from_top_pass(
+            a2["strong_band"][-1], cfg["a2"]["max_strong_top"], cfg["score"]["saturation_top_pass"]
         ),
-        weak_pass=[sum(col) / len(col) for col in zip(*weak)],
-        manifest=manifest,
-    )
+        "weak_pass": [sum(col) / len(col) for col in zip(*weak)],
+    }
 
 
 def score_of(novelty: float, band_quality: float, a3_multiplier: float, cfg: Mapping[str, Any]) -> float:

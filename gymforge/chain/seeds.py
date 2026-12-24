@@ -45,6 +45,33 @@ def derive_seeds(signature: bytes, ep_hash: bytes, n: int, start: int = 0) -> li
     ]
 
 
+def _ask(relay: str, rnd: int) -> bytes:
+    try:
+        resp = httpx.get(f"{relay}/{QUICKNET_HASH}/public/{rnd}", timeout=8)
+        if resp.status_code != 200:
+            raise DrandUnavailable(f"{relay}: HTTP {resp.status_code}")
+        body = resp.json()
+        sig = bytes.fromhex(body["signature"])
+        if body["round"] == rnd and hashlib.sha256(sig).hexdigest() == body["randomness"]:
+            return sig
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+        raise DrandUnavailable(f"{relay}: {type(exc).__name__}") from exc
+    raise DrandUnavailable(f"{relay}: inconsistent beacon")
+
+
+def agreed_signature(rnd: int, quorum: int = 2) -> bytes:
+    """Round ``rnd``'s signature as told by at least ``quorum`` relays, none disagreeing. For past rounds."""
+    answers, errors = [], []
+    for relay in RELAYS:
+        try:
+            answers.append(_ask(relay, rnd))
+        except DrandUnavailable as exc:
+            errors.append(str(exc))
+    if len(answers) < quorum or len(set(answers)) != 1:
+        raise DrandUnavailable(f"round {rnd}: {len(answers)} answers, {len(set(answers))} different; {errors}")
+    return answers[0]
+
+
 def fetch_signature(rnd: int, timeout_s: float = 45) -> bytes:
     """Fetch round ``rnd``'s signature, waiting for publication if necessary.
 
@@ -59,16 +86,8 @@ def fetch_signature(rnd: int, timeout_s: float = 45) -> bytes:
             time.sleep(wait)
         for relay in RELAYS:
             try:
-                resp = httpx.get(f"{relay}/{QUICKNET_HASH}/public/{rnd}", timeout=8)
-                if resp.status_code == 200:
-                    body = resp.json()
-                    sig = bytes.fromhex(body["signature"])
-                    if body["round"] == rnd and hashlib.sha256(sig).hexdigest() == body["randomness"]:
-                        return sig
-                    last = f"{relay}: inconsistent beacon"
-                else:
-                    last = f"{relay}: HTTP {resp.status_code}"
-            except (httpx.HTTPError, KeyError, ValueError) as exc:
-                last = f"{relay}: {type(exc).__name__}"
+                return _ask(relay, rnd)
+            except DrandUnavailable as exc:
+                last = str(exc)
         time.sleep(1)
     raise DrandUnavailable(f"round {rnd}: {last}")

@@ -175,6 +175,49 @@ def dashboard(
     typer.echo(write(state, out, load_config()["a4"]["code_sim_zero"]))
 
 
+@app.command()
+def audit(
+    state: str = typer.Argument(..., help="A validator's published state: a directory or an https address."),
+    netuid: int = typer.Option(..., help="The Gymforge subnet."),
+    network: str = typer.Option("test", help='"test" or "local".'),
+    sample: int = typer.Option(5, min=0, help="EPs and breaks to run again in the sandbox. 0 needs no Docker."),
+    everything: bool = typer.Option(False, "--all", help="Run all of them again."),
+    sample_seed: int = typer.Option(None, help="Repeat an earlier audit's sample."),
+    allow_config: bool = typer.Option(False, help="Accept an Assay config other than this release's."),
+    json_out: bool = typer.Option(False, "--json", help="Print the full result as JSON."),
+) -> None:
+    """Recompute a validator's verdicts and weights and compare them with the chain.
+
+    Exits 1 if something does not add up, 2 if the audit could not be done.
+    """
+    import asyncio
+    import json
+    import tempfile
+
+    from gymforge.audit.replay import AuditError, render
+    from gymforge.audit.replay import audit as replay
+    from gymforge.chain.client import ChainFailure, SubtensorChain
+    from gymforge.sandbox.base import SandboxError
+    from gymforge.sandbox.runner import get_runner
+
+    async def go():
+        async with SubtensorChain(network, netuid) as chain:
+            with tempfile.TemporaryDirectory(prefix="gymforge-audit-") as work:
+                return await replay(
+                    chain, state, Path(work), runner=get_runner() if sample or everything else None,
+                    sample=None if everything else sample, sample_seed=sample_seed,
+                    fetch=_fetcher(network), allow_config=allow_config, allow_http=network == "local",
+                )
+
+    try:
+        result = asyncio.run(go())
+    except (AuditError, SandboxError, ChainFailure) as exc:
+        raise _die(str(exc)) from exc
+    typer.echo(json.dumps(result.to_dict(), indent=2) if json_out else render(result))
+    if not result.passed:
+        raise typer.Exit(1)
+
+
 # -------------------------------------------------------------------- neurons
 
 NETWORK = typer.Option("test", help='"test" or "local". Mainnet is refused.')

@@ -68,6 +68,10 @@ class MockChain:
     async def publish(self, wallet: Any, reveal: cm.Reveal, mechid: int = cm.SMITH_MECH) -> int:
         return await self._commit(wallet, mechid, cm.URL_CHANNEL, cm.encode_reveal(reveal))
 
+    async def committed(self, hotkey: str, mechid: int, block: int) -> str | None:
+        data = dict(self._history.get((hotkey, mechid, cm.HASH_CHANNEL), [])).get(block)
+        return None if data is None else cm.decode_hash(data)
+
     async def submissions(
         self, skip: set[str] = frozenset(), mechid: int = cm.SMITH_MECH
     ) -> list[Submission]:
@@ -78,13 +82,10 @@ class MockChain:
                 continue
             at, data = reveals[-1]
             reveal = cm.decode_reveal(data)
-            proofs = dict(self._history.get((hotkey, mechid, cm.HASH_CHANNEL), []))
-            committed = proofs.get(reveal.commit_block)
             if (
                 reveal.ep_hash in skip
-                or committed is None
                 or at <= reveal.commit_block
-                or cm.decode_hash(committed) != reveal.ep_hash
+                or await self.committed(hotkey, mechid, reveal.commit_block) != reveal.ep_hash
             ):
                 continue
             when = await self.block_time_of(reveal.commit_block)

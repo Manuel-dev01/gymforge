@@ -48,6 +48,7 @@ log = logging.getLogger("gymforge.validator")
 
 MAX_FETCH_ATTEMPTS = 5
 MAX_HISTORY = 5_000  # points kept for the dashboard, about 70 days at one per epoch
+MAX_WEIGHT_LOG = 64  # weight calls kept for auditors; far more than commit-reveal can hold back
 OUTAGE = (drand.DrandUnavailable, SandboxError, PanelUnavailable)
 
 
@@ -72,6 +73,7 @@ class EPRecord:
     novelty: float | None = None
     predecessor: str | None = None  # the broken EP that this one patches
     withstood: dict[str, bool] = field(default_factory=dict)  # predecessor's breaks, replayed
+    decided_block: int = 0  # basis block of the first weights that took the verdict into account
 
 
 @dataclass
@@ -88,6 +90,7 @@ class BreakRecord:
     pass_rate: float = 0.0
     reasons: list[str] = field(default_factory=list)
     attempts: int = 0
+    decided_block: int = 0
 
 
 class Validator:
@@ -115,9 +118,12 @@ class Validator:
         self.breaks: dict[str, BreakRecord] = {}
         self._prints: dict[str, Fingerprint] = {}
         self._dirty = True  # novelty has to be decided again
-        self.last_weights: dict[str, Any] = {}
+        self.weight_log: list[dict[str, Any]] = []
+        self._basis = (0, 0.0)  # block and chain time that the current weights are as of
         self.history: list[dict[str, Any]] = []
         self._load()
+        # Auditors replay with exactly these settings.
+        self._write(self.dir / "config.json", json.dumps(self.cfg, sort_keys=True, indent=1))
 
     # -- persistence ---------------------------------------------------------
 
@@ -133,6 +139,7 @@ class Validator:
             self.records = {r["ep_hash"]: EPRecord(**r) for r in raw["eps"]}
             self.breaks = {b["claim_hash"]: BreakRecord(**b) for b in raw.get("breaks", [])}
             self.history = raw.get("history", [])
+            self.weight_log = raw.get("weight_log", [])
 
     def _write(self, path: Path, text: str) -> None:
         tmp = path.with_suffix(".tmp")
@@ -148,7 +155,7 @@ class Validator:
             "config_digest": config_digest(self.cfg),
             "eps": [asdict(r) for r in self.records.values()],
             "breaks": [asdict(b) for b in self.breaks.values()],
-            "weights": self.last_weights,
+            "weight_log": self.weight_log,
             "history": self.history,
         }
         self._write(self._state_path, json.dumps(state, indent=1))
@@ -180,7 +187,10 @@ class Validator:
             self._reject(rec, "hash_mismatch")
             return None
         rec.name = package.manifest.name
-        rec.content_id = sha256(canonical_tar(package)).hexdigest()
+        tar = canonical_tar(package)
+        rec.content_id = sha256(tar).hexdigest()
+        # Rejected ones too: a verdict that nobody can check again is worth little.
+        (self.dir / "packages" / f"{sub.ep_hash}.tar").write_bytes(tar)
         return package
 
     def _original_of(self, rec: EPRecord) -> EPRecord | None:
@@ -220,7 +230,6 @@ class Validator:
             rec.status, rec.reasons = "rejected", list(result.report.reasons)
             log.info("REJECTED %s %s", rec.name, rec.reasons[:4])
             return
-        (self.dir / "packages" / f"{sub.ep_hash}.tar").write_bytes(canonical_tar(package))
         self._write(self.dir / "fingerprints" / f"{sub.ep_hash}.json", json.dumps(result.fingerprint.to_json()))
         rec.band_quality, rec.a3_multiplier = result.band_quality, result.a3_multiplier
         rec.saturation, rec.weak_pass = result.saturation, result.weak_pass
@@ -414,12 +423,19 @@ class Validator:
     async def weights(self) -> dict[int, dict[int, float]]:
         """uid -> share, per mechanism. BURN, and what a deregistered hotkey would have
         earned, go to the owner UID: spreading it would inflate everybody else."""
-        uids = {n.hotkey: n.uid for n in await self.chain.neurons()}
-        owner = await self.chain.owner_uid()
+        neurons, owner = await self.chain.neurons(), await self.chain.owner_uid()
         block = await self.chain.block()
         now = await self.chain.block_time_of(block)
+        for rec in [*self.records.values(), *self.breaks.values()]:
+            if not rec.decided_block and (rec.status != "pending" or getattr(rec, "sound", False)):
+                rec.decided_block = block
         settled = self.settle(now)
+        self._basis = (block, now)
         self._remember(block, now, settled)
+        return self.rows(settled, {n.hotkey: n.uid for n in neurons}, owner)
+
+    @staticmethod
+    def rows(settled: Settlement, uids: dict[str, int], owner: int | None) -> dict[int, dict[int, float]]:
         out: dict[int, dict[int, float]] = {}
         for mechid, shares in ((SMITH_MECH, settled.smiths), (BREAKER_MECH, settled.breakers)):
             row = out[mechid] = {}
@@ -469,9 +485,11 @@ class Validator:
             for mechid, row in weights.items():
                 if row:
                     extrinsic = await self.chain.set_weights(self.wallet, mechid, row)
-                    self.last_weights[str(mechid)] = {
-                        "extrinsic": extrinsic, "raw": {str(u): w for u, w in sorted(row.items())}
-                    }
+                    block, now = self._basis
+                    self.weight_log = [*self.weight_log, {
+                        "mechid": mechid, "block": block, "time": now, "extrinsic": extrinsic,
+                        "row": {str(u): w for u, w in sorted(row.items())},
+                    }][-MAX_WEIGHT_LOG:]
             self.save(await self.chain.block())
         return weights
 

@@ -30,6 +30,7 @@ class NeuronInfo:
     coldkey: str
     validator_permit: bool
     incentive: float = 0.0
+    registered_at: int = 0  # block; a UID is reused after its holder is deregistered
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,7 @@ class Chain(Protocol):
     async def submissions(
         self, skip: set[str] = frozenset(), mechid: int = 0
     ) -> list[Submission]: ...
+    async def committed(self, hotkey: str, mechid: int, block: int) -> str | None: ...
     async def set_weights(self, wallet: Any, mechid: int, weights: dict[int, float]) -> str: ...
     async def weights(self, mechid: int) -> dict[int, dict[int, float]]: ...
 
@@ -114,7 +116,7 @@ class SubtensorChain:
     async def neurons(self) -> list[NeuronInfo]:
         meta = await self._client.subnets.metagraph(netuid=self.netuid)
         return [
-            NeuronInfo(n.uid, n.hotkey, n.coldkey, n.validator_permit, n.incentive)
+            NeuronInfo(n.uid, n.hotkey, n.coldkey, n.validator_permit, n.incentive, n.block_at_registration)
             for n in meta.neurons
         ]
 
@@ -132,6 +134,14 @@ class SubtensorChain:
             hotkey_ss58=hotkey,
         )
 
+    async def committed(self, hotkey: str, mechid: int, block: int) -> str | None:
+        """The hash that ``hotkey`` committed in exactly this block, or None."""
+        proof = await self._channel(hotkey, cm.HASH_CHANNEL, mechid)
+        if proof is None or proof.block != block:
+            # Overwritten by a later EP: look at the state right after the claim.
+            proof = await self._channel(hotkey, cm.HASH_CHANNEL, mechid, block)
+        return cm.decode_hash(proof.data) if proof is not None and proof.block == block else None
+
     async def submissions(
         self, skip: set[str] = frozenset(), mechid: int = cm.SMITH_MECH
     ) -> list[Submission]:
@@ -145,20 +155,12 @@ class SubtensorChain:
                 reveal = cm.decode_reveal(record.data)
                 if reveal.ep_hash in skip:
                     continue
-                proof = await self._channel(n.hotkey, cm.HASH_CHANNEL, mechid)
-                if proof is None or proof.block != reveal.commit_block:
-                    # Overwritten by a later EP: look at the state right after the claim.
-                    proof = await self._channel(
-                        n.hotkey, cm.HASH_CHANNEL, mechid, reveal.commit_block
-                    )
                 if (
-                    proof is None
-                    or proof.block != reveal.commit_block
-                    or cm.decode_hash(proof.data) != reveal.ep_hash
-                    or record.block <= proof.block
+                    await self.committed(n.hotkey, mechid, reveal.commit_block) != reveal.ep_hash
+                    or record.block <= reveal.commit_block
                 ):
                     raise cm.PayloadError("reveal does not match an earlier hash commitment")
-                when = await self.block_time_of(proof.block)
+                when = await self.block_time_of(reveal.commit_block)
             except cm.PayloadError as exc:
                 log.warning("uid %s: ignoring submission: %s", n.uid, exc)
                 continue
@@ -166,7 +168,7 @@ class SubtensorChain:
                 log.warning("uid %s: cannot read submission: %r", n.uid, exc)
                 continue
             out.append(
-                Submission(n.uid, n.hotkey, reveal.ep_hash, reveal.url, proof.block, when)
+                Submission(n.uid, n.hotkey, reveal.ep_hash, reveal.url, reveal.commit_block, when)
             )
         return sorted(out, key=lambda s: (s.commit_block, s.ep_hash))
 
