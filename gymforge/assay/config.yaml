@@ -15,6 +15,7 @@ a1:
   pass_threshold: 0.5      # a verify() score >= this counts as a pass
 
 a2:
+  decision: evidence       # "point" = literal SPEC rule; "evidence" = exact tests, far fewer false rejects
   tasks_per_level: 8
   max_spearman: -0.6
   min_strong_peak: 0.25
@@ -26,6 +27,7 @@ a3:
   penalty: 0.3
 
 a4:
+  distance: calibrated     # "spec" = min(d_behav, d_embed), which cannot tell honest EPs from clones
   code_sim_zero: 0.8
   centroid_prompts: 32
 
@@ -34,3 +36,9 @@ score:
   half_life_days: 30
   saturation_top_pass: 0.9
   max_new_eps_per_epoch: 3
+
+settle:
+  cap_fraction: 0.5        # breaker income <= this share of what the EP would have earned
+  fragility: 0.7           # multiplier on a patched EP
+  horizon_days: 14         # how long a confirmed break is paid
+  miner_split: [0.75, 0.25]

@@ -1,0 +1,49 @@
+# The fixed evaluation panel. Bump panel_version on ANY change (models, prompt,
+# params): transcripts and band matrices are only comparable within one version.
+#
+# provisional: true = we have NOT confirmed that this model ID is served by the
+# endpoint, nor its price. Confirm against GET {base_url}/models, then fill in
+# prices. A null price is accounted as "unpriced", never as free.
+panel_version: "0.1.0"
+system_prompt_version: "1"
+system_prompt: |
+  You are solving a self-contained task. Think briefly, then finish with exactly one final line:
+  Answer: <your answer>
+  Put only the answer after "Answer:", in the format the task asks for, with no extra words.
+
+params:
+  temperature: 0
+  max_tokens: 2048
+
+models:
+  - id: Qwen/Qwen3-0.6B
+    tier: weak
+    base_url: http://127.0.0.1:8080/v1   # local llama.cpp server
+    usd_per_mtok_in: 0
+    usd_per_mtok_out: 0
+    params: {chat_template_kwargs: {enable_thinking: false}}
+    provisional: true
+  - id: Qwen/Qwen3-4B
+    tier: weak
+    base_url: http://127.0.0.1:8081/v1
+    usd_per_mtok_in: 0
+    usd_per_mtok_out: 0
+    params: {chat_template_kwargs: {enable_thinking: false}}
+    provisional: true
+  - id: Qwen/Qwen3-32B
+    tier: mid
+    usd_per_mtok_in: null
+    usd_per_mtok_out: null
+    provisional: true
+  # The strong models must come from different labs: A3 reads their agreement as
+  # evidence, and same-family models share mistakes.
+  - id: deepseek-ai/DeepSeek-V3.1
+    tier: strong
+    usd_per_mtok_in: null
+    usd_per_mtok_out: null
+    provisional: true
+  - id: zai-org/GLM-4.6
+    tier: strong
+    usd_per_mtok_in: null
+    usd_per_mtok_out: null
+    provisional: true
