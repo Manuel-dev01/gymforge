@@ -23,7 +23,7 @@ from gymforge.chain.client import Chain, Submission
 from gymforge.ep.loader import canonical_tar, load_tar, package_hash
 from gymforge.ep.spec import EPError, Package
 from gymforge.neurons.fetch import FetchError, fetch_package
-from gymforge.sandbox.base import Runner
+from gymforge.sandbox.base import Runner, SandboxError
 
 log = logging.getLogger("gymforge.validator")
 
@@ -179,8 +179,9 @@ class Validator:
             async with slots:
                 try:
                     await asyncio.to_thread(self.evaluate, sub, package)
-                except drand.DrandUnavailable as exc:
-                    log.warning("beacon unavailable, retrying next step: %s", exc)
+                except (drand.DrandUnavailable, SandboxError) as exc:
+                    # Our fault, not the Smith's: stay pending, and don't hold up the others.
+                    log.warning("no verdict on %s, retrying next step: %s", sub.ep_hash[:12], exc)
 
         await asyncio.gather(*(assess(s, p) for s, p in zip(subs, packages) if p is not None))
         weights = await self.smith_weights()

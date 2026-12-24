@@ -149,6 +149,27 @@ def test_beacon_outage_defers_instead_of_rejecting(net):
     asyncio.run(go())
 
 
+def test_sandbox_outage_defers_one_ep_and_still_pays_the_others(net, monkeypatch):
+    async def go():
+        stalled = await net.submit("a", net.make("stalled"))
+        await net.submit("b", net.make("good"))
+        working = v.assay
+
+        def flaky(package, **kw):
+            if package.manifest.name == "stalled":
+                raise v.SandboxError("docker timed out")
+            return working(package, **kw)
+
+        monkeypatch.setattr(v, "assay", flaky)
+        val = net.validator()
+        assert await val.step() == {3: 0.5}
+        assert val.records[stalled].status == "pending"
+        monkeypatch.setattr(v, "assay", working)
+        assert await val.step() == {2: 0.5, 3: 0.5}
+
+    asyncio.run(go())
+
+
 def test_state_file_is_public_json_bound_to_netuid(net, tmp_path):
     async def go():
         await net.submit("a", net.make("good"))

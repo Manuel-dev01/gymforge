@@ -82,7 +82,11 @@ async def play(chain, wallet_of, state: Path) -> bool:
             fetch=functools.partial(fetch_package, allow_local=True),
         )
         started = time.time()
-        weights = await validator.step()
+        for _ in range(3):  # an infrastructure hiccup leaves an EP pending, not rejected
+            await validator.step(set_weights=False)
+            if all(r.status != "pending" for r in validator.records.values()):
+                break
+        await validator.step()
         took = time.time() - started
     finally:
         server.shutdown()
