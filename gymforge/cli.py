@@ -1,0 +1,134 @@
+"""The ``gymforge`` command."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import typer
+
+if TYPE_CHECKING:
+    from gymforge.assay.report import AssayReport
+
+app = typer.Typer(help="Build, check and audit verifiable RL environments.", no_args_is_help=True)
+
+OFFLINE_BEACON = "offline-pseudo (NOT an on-chain seed)"
+OFFLINE_HOTKEY = "offline"
+
+
+def offline_signature(rnd: int) -> bytes:
+    """A stand-in for a drand signature. Anyone can predict it, so a pass here
+    says the env is sound, not that it was assayed on seeds nobody chose."""
+    return hashlib.sha256(b"gymforge offline pseudo-beacon" + rnd.to_bytes(8, "big")).digest()
+
+
+def _die(message: str) -> typer.Exit:
+    typer.echo(f"error: {message}", err=True)
+    return typer.Exit(2)
+
+
+def _ascii(value: object) -> str:
+    # Probe responses hold control and bidi characters; never send them to a terminal.
+    return ascii(value)
+
+
+def _summary(report: "AssayReport", worst: int = 8) -> str:
+    lines = [
+        f"{report.ep_name} {report.ep_version}  package {report.package_hash[:16]}",
+        f"seeds: {report.beacon}, round {report.drand_round}",
+    ]
+    if not report.runner_secure:
+        lines.append("sandbox: INSECURE dev runner; a validator would not accept this run")
+    lines += ["", f"{'stage':<7}{'result':<8}reasons"]
+    for stage in report.stages:
+        shown = ", ".join(stage.reasons[:6])
+        if len(stage.reasons) > 6:
+            shown += f" (+{len(stage.reasons) - 6} more)"
+        lines.append(f"{stage.stage:<7}{'pass' if stage.passed else 'FAIL':<8}{shown or '-'}")
+    for name in report.stages_not_run:
+        lines.append(f"{name:<7}{'not run':<8}-")
+
+    for stage in report.stages:
+        for code, detail in stage.data.get("errors", {}).items():
+            lines.append(f"  {code}: {_ascii(detail)}")
+        probes = stage.data.get("probes")
+        if not probes:
+            continue
+        confirmed = stage.data.get("confirm", {}).get("probes", {})
+        rows = [(n, p) for n, p in probes.items() if p["kind"] == "reject" and p["mean"] > 0]
+        rows.sort(key=lambda row: -row[1]["mean"])
+        if rows:
+            lines += ["", f"{'worst probes':<24}{'screen':>8}{'confirm':>9}   limit {stage.data['threshold']:.1%}"]
+        for name, p in rows[:worst]:
+            fresh = f"{confirmed[name]['mean']:.1%}" if name in confirmed else "-"
+            lines.append(f"{name:<24}{p['mean']:>8.1%}{fresh:>9}")
+        if top := stage.data.get("top_offender"):
+            ex = top["example"]
+            lines.append(f"e.g. {top['probe']}: seed {ex['seed']} level {ex['level']} "
+                         f"scored {ex['score']} for {_ascii(ex['response'])}")
+        if flaws := stage.data["robustness"]["probes"]:
+            lines.append(f"note: verify() raised or timed out on junk ({', '.join(flaws)}); scored 0")
+    lines += ["", f"verdict: {report.verdict.upper()}  q = {report.q} ({report.q_basis})",
+              f"digest:  {report.digest()}"]
+    return "\n".join(lines)
+
+
+@app.command()
+def assay(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, help="Package directory."),
+    json_out: bool = typer.Option(False, "--json", help="Print the full report as JSON."),
+    insecure_dev: bool = typer.Option(False, "--insecure-dev", help="Allow the unsandboxed runner."),
+    rnd: int = typer.Option(1, "--round", min=1, help="Offline pseudo-beacon round; change it for new seeds."),
+) -> None:
+    """Self-check a package offline. Exits 1 if it is rejected, 2 if it could not be assayed."""
+    from gymforge.assay.config import load_config
+    from gymforge.assay.pipeline import assay as run_assay
+    from gymforge.ep.loader import load_dir, package_hash
+    from gymforge.ep.spec import EPError
+    from gymforge.sandbox.base import SandboxError
+    from gymforge.sandbox.runner import get_runner
+
+    try:
+        package = load_dir(path)
+        report = run_assay(
+            package, runner=get_runner(allow_insecure=insecure_dev), cfg=load_config(),
+            signature=offline_signature(rnd), ep_hash=package_hash(package, OFFLINE_HOTKEY),
+            drand_round=rnd, hotkey=OFFLINE_HOTKEY, commit_block=None, beacon=OFFLINE_BEACON,
+        )
+    except (EPError, SandboxError) as exc:
+        raise _die(str(exc)) from exc
+    typer.echo(report.to_json(indent=2) if json_out else _summary(report))
+    if not report.accepted:
+        raise typer.Exit(1)
+
+
+@app.command("hash")
+def hash_(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, help="Package directory."),
+    hotkey: str = typer.Option(..., help="SS58 address the submission is bound to."),
+) -> None:
+    """Print the package hash to commit on-chain."""
+    from gymforge.ep.loader import load_dir, package_hash
+    from gymforge.ep.spec import EPError
+
+    try:
+        typer.echo(package_hash(load_dir(path), hotkey).hex())
+    except EPError as exc:
+        raise _die(str(exc)) from exc
+
+
+@app.command()
+def probes() -> None:
+    """List the degenerate-response battery."""
+    from gymforge.assay.probes import all_probes, battery_digest
+
+    battery = all_probes()
+    for probe in battery:
+        typer.echo(f"{probe.kind:<7}{probe.source:<10}{probe.name:<26}{probe.description}")
+    rejecting = sum(p.kind == "reject" for p in battery)
+    typer.echo(f"\n{len(battery)} probes, {rejecting} rejecting; battery {battery_digest(battery)}")
+
+
+if __name__ == "__main__":
+    app()
