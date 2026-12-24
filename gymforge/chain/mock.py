@@ -18,7 +18,7 @@ class MockChain:
         self.netuid, self._genesis, self._block_s = netuid, genesis_time, block_s
         self._block = 1
         self._neurons: list[str] = []
-        self._history: dict[tuple[str, int], list[tuple[int, str]]] = {}
+        self._history: dict[tuple[str, int, int], list[tuple[int, str]]] = {}
         self._weights: dict[int, dict[int, dict[int, float]]] = {0: {}, 1: {}}
 
     async def __aenter__(self) -> "MockChain":
@@ -55,28 +55,30 @@ class MockChain:
     async def owner_uid(self) -> int | None:
         return 0 if self._neurons else None
 
-    async def _commit(self, wallet: Any, channel: int, data: str) -> int:
+    async def _commit(self, wallet: Any, mechid: int, channel: int, data: str) -> int:
         hotkey = wallet.hotkey.ss58_address
         self._uid(hotkey)
         block = self._tick()
-        self._history.setdefault((hotkey, channel), []).append((block, data))
+        self._history.setdefault((hotkey, mechid, channel), []).append((block, data))
         return block
 
-    async def commit_hash(self, wallet: Any, ep_hash: str) -> int:
-        return await self._commit(wallet, cm.HASH_CHANNEL, cm.encode_hash(ep_hash))
+    async def commit_hash(self, wallet: Any, ep_hash: str, mechid: int = cm.SMITH_MECH) -> int:
+        return await self._commit(wallet, mechid, cm.HASH_CHANNEL, cm.encode_hash(ep_hash))
 
-    async def publish(self, wallet: Any, reveal: cm.Reveal) -> int:
-        return await self._commit(wallet, cm.URL_CHANNEL, cm.encode_reveal(reveal))
+    async def publish(self, wallet: Any, reveal: cm.Reveal, mechid: int = cm.SMITH_MECH) -> int:
+        return await self._commit(wallet, mechid, cm.URL_CHANNEL, cm.encode_reveal(reveal))
 
-    async def submissions(self, skip: set[str] = frozenset()) -> list[Submission]:
+    async def submissions(
+        self, skip: set[str] = frozenset(), mechid: int = cm.SMITH_MECH
+    ) -> list[Submission]:
         out = []
         for uid, hotkey in enumerate(self._neurons):
-            reveals = self._history.get((hotkey, cm.URL_CHANNEL))
+            reveals = self._history.get((hotkey, mechid, cm.URL_CHANNEL))
             if not reveals:
                 continue
             at, data = reveals[-1]
             reveal = cm.decode_reveal(data)
-            proofs = dict(self._history.get((hotkey, cm.HASH_CHANNEL), []))
+            proofs = dict(self._history.get((hotkey, mechid, cm.HASH_CHANNEL), []))
             committed = proofs.get(reveal.commit_block)
             if (
                 reveal.ep_hash in skip

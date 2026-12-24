@@ -50,9 +50,11 @@ class Chain(Protocol):
     async def block(self) -> int: ...
     async def neurons(self) -> list[NeuronInfo]: ...
     async def owner_uid(self) -> int | None: ...
-    async def commit_hash(self, wallet: Any, ep_hash: str) -> int: ...
-    async def publish(self, wallet: Any, reveal: cm.Reveal) -> int: ...
-    async def submissions(self, skip: set[str] = frozenset()) -> list[Submission]: ...
+    async def commit_hash(self, wallet: Any, ep_hash: str, mechid: int = 0) -> int: ...
+    async def publish(self, wallet: Any, reveal: cm.Reveal, mechid: int = 0) -> int: ...
+    async def submissions(
+        self, skip: set[str] = frozenset(), mechid: int = 0
+    ) -> list[Submission]: ...
     async def set_weights(self, wallet: Any, mechid: int, weights: dict[int, float]) -> str: ...
     async def weights(self, mechid: int) -> dict[int, dict[int, float]]: ...
 
@@ -106,30 +108,34 @@ class SubtensorChain:
         hotkey = await self._client.query(storage.SubnetOwnerHotkey, [self.netuid])
         return await self._client.read("uid", hotkey_ss58=hotkey, netuid=self.netuid)
 
-    async def _channel(self, hotkey: str, channel: int, block: int | None = None):
+    async def _channel(self, hotkey: str, channel: int, mechid: int, block: int | None = None):
         view = self._client if block is None else await self._client.at(block)
         return await view.identity.channel_commitment(
             netuid=self.netuid,
-            mechid=cm.SMITH_MECH,
+            mechid=mechid,
             channel=channel,
             hotkey_ss58=hotkey,
         )
 
-    async def submissions(self, skip: set[str] = frozenset()) -> list[Submission]:
+    async def submissions(
+        self, skip: set[str] = frozenset(), mechid: int = cm.SMITH_MECH
+    ) -> list[Submission]:
         """Every live reveal whose claimed hash commitment is really on chain."""
         out = []
         for n in await self.neurons():
             try:
-                record = await self._channel(n.hotkey, cm.URL_CHANNEL)
+                record = await self._channel(n.hotkey, cm.URL_CHANNEL, mechid)
                 if record is None or not record.data:
                     continue
                 reveal = cm.decode_reveal(record.data)
                 if reveal.ep_hash in skip:
                     continue
-                proof = await self._channel(n.hotkey, cm.HASH_CHANNEL)
+                proof = await self._channel(n.hotkey, cm.HASH_CHANNEL, mechid)
                 if proof is None or proof.block != reveal.commit_block:
                     # Overwritten by a later EP: look at the state right after the claim.
-                    proof = await self._channel(n.hotkey, cm.HASH_CHANNEL, reveal.commit_block)
+                    proof = await self._channel(
+                        n.hotkey, cm.HASH_CHANNEL, mechid, reveal.commit_block
+                    )
                 if (
                     proof is None
                     or proof.block != reveal.commit_block
@@ -162,22 +168,22 @@ class SubtensorChain:
         log.info("%s ok (%s)", what or type(intent).__name__, result.extrinsic_id)
         return result
 
-    async def _commit(self, wallet: Any, channel: int, data: str) -> int:
+    async def _commit(self, wallet: Any, mechid: int, channel: int, data: str) -> int:
         intent = self._bt.SetChannelCommitment(
             netuid=self.netuid,
-            mechid=cm.SMITH_MECH,
+            mechid=mechid,
             channel=channel,
             data=data,
             max_burn_tao=self.max_burn_tao,
         )
-        result = await self.execute(intent, wallet, f"commit ch{channel}")
+        result = await self.execute(intent, wallet, f"commit m{mechid}/ch{channel}")
         return int(result.extrinsic_id.split("-")[0])
 
-    async def commit_hash(self, wallet: Any, ep_hash: str) -> int:
-        return await self._commit(wallet, cm.HASH_CHANNEL, cm.encode_hash(ep_hash))
+    async def commit_hash(self, wallet: Any, ep_hash: str, mechid: int = cm.SMITH_MECH) -> int:
+        return await self._commit(wallet, mechid, cm.HASH_CHANNEL, cm.encode_hash(ep_hash))
 
-    async def publish(self, wallet: Any, reveal: cm.Reveal) -> int:
-        return await self._commit(wallet, cm.URL_CHANNEL, cm.encode_reveal(reveal))
+    async def publish(self, wallet: Any, reveal: cm.Reveal, mechid: int = cm.SMITH_MECH) -> int:
+        return await self._commit(wallet, mechid, cm.URL_CHANNEL, cm.encode_reveal(reveal))
 
     async def set_weights(self, wallet: Any, mechid: int, weights: dict[int, float]) -> str:
         """Submit weights; returns the extrinsic id. Waits out the rate limit."""
