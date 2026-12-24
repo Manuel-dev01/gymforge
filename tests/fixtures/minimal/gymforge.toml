@@ -1,0 +1,7 @@
+name = "minimal-sum"
+version = "0.1.0"
+skill_tags = ["arithmetic"]
+answer_mode = "unique"
+levels = 2
+license = "Apache-2.0"
+description = "Add two integers. The smallest valid package; its hash is pinned in test_loader.py."
