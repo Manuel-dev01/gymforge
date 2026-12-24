@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
 from gymforge.assay.config import load_config  # noqa: E402
+from gymforge.chain.client import NoValidatorPermit  # noqa: E402
 from gymforge.chain.mock import MockChain, mock_wallet  # noqa: E402
 from gymforge.neurons.fetch import fetch_package  # noqa: E402
 from gymforge.neurons.smith_miner import DirPublisher, submit  # noqa: E402
@@ -86,7 +87,13 @@ async def play(chain, wallet_of, state: Path) -> bool:
             await validator.step(set_weights=False)
             if all(r.status != "pending" for r in validator.records.values()):
                 break
-        await validator.step()
+        while True:
+            try:
+                await validator.step()
+                break
+            except NoValidatorPermit as exc:
+                print(f"  {DIM}waiting: {exc}{END}")
+                await asyncio.sleep(3)
         took = time.time() - started
     finally:
         server.shutdown()

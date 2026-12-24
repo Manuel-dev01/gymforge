@@ -59,6 +59,10 @@ class Chain(Protocol):
     async def weights(self, mechid: int) -> dict[int, dict[int, float]]: ...
 
 
+class NoValidatorPermit(ChainFailure):
+    """Permits are handed out at epoch boundaries, so a newly staked validator must wait."""
+
+
 class SubtensorChain:
     """Use as ``async with SubtensorChain("test", netuid) as chain``."""
 
@@ -192,6 +196,13 @@ class SubtensorChain:
             try:
                 result = await self.execute(intent, wallet, f"set weights mech {mechid}")
                 return result.extrinsic_id
+            except ChainFailure as exc:
+                # The node only says "bad request" when the permit is missing.
+                me = next((n for n in await self.neurons() if n.hotkey == wallet.hotkey.ss58_address), None)
+                if me is not None and not me.validator_permit:
+                    left = (await self._client.read("epoch_status", netuid=self.netuid))["blocks_remaining"]
+                    raise NoValidatorPermit(f"no validator permit; next epoch in {left} blocks") from exc
+                raise
             except self._bt.ChainError as exc:
                 if getattr(exc, "code", None) != self._bt.ErrorCode.RATE_LIMITED:
                     raise ChainFailure(str(exc)) from exc

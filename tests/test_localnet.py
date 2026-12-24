@@ -6,6 +6,7 @@ Run with GF_LOCALNET_NETUID=<netuid>; skipped otherwise.
 import asyncio
 import os
 import secrets
+import time
 
 import pytest
 
@@ -19,7 +20,7 @@ pytestmark = [
 def test_commit_reveal_read_and_weights():
     import bittensor as bt
 
-    from gymforge.chain.client import SubtensorChain
+    from gymforge.chain.client import NoValidatorPermit, SubtensorChain
     from gymforge.chain.commitments import Reveal
 
     wallet = lambda n: bt.Wallet(f"gf_{n}", "default")  # noqa: E731
@@ -44,8 +45,21 @@ def test_commit_reveal_read_and_weights():
 
             uid = uids[smith.hotkey.ss58_address]
             for mechid in (0, 1):
-                await chain.set_weights(val, mechid, {uid: 1.0})
-                row = (await chain.weights(mechid))[uids[val.hotkey.ss58_address]]
-                assert row == {uid: 1.0}
+                deadline = time.time() + 60
+                while True:
+                    try:
+                        await chain.set_weights(val, mechid, {uid: 1.0})
+                        break
+                    except NoValidatorPermit:  # a fresh subnet: wait for its first epoch
+                        assert time.time() < deadline
+                        await asyncio.sleep(2)
+            # With commit-reveal on, weights appear when the chain decrypts them
+            # with a later drand round, an epoch or two after they were set.
+            for mechid in (0, 1):
+                deadline, row = time.time() + 180, None
+                while row != {uid: 1.0} and time.time() < deadline:
+                    await asyncio.sleep(1)
+                    row = (await chain.weights(mechid)).get(uids[val.hotkey.ss58_address])
+                assert row == {uid: 1.0}, f"mechanism {mechid}"
 
     asyncio.run(go())

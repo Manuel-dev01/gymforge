@@ -184,6 +184,7 @@ class Validator:
                     log.warning("no verdict on %s, retrying next step: %s", sub.ep_hash[:12], exc)
 
         await asyncio.gather(*(assess(s, p) for s, p in zip(subs, packages) if p is not None))
+        self.save(await self.chain.block())  # the assays must survive a failed weight call
         weights = await self.smith_weights()
         if set_weights and weights:
             extrinsic = await self.chain.set_weights(self.wallet, 0, weights)

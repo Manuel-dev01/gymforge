@@ -170,6 +170,23 @@ def test_sandbox_outage_defers_one_ep_and_still_pays_the_others(net, monkeypatch
     asyncio.run(go())
 
 
+def test_assays_survive_a_failed_weight_call(net, monkeypatch):
+    async def go():
+        await net.submit("a", net.make("good"))
+
+        async def refuse(*args):
+            raise RuntimeError("no permit")
+
+        with monkeypatch.context() as m:
+            m.setattr(net.chain, "set_weights", refuse)
+            with pytest.raises(RuntimeError):
+                await net.validator().step()
+        assert await net.validator().step() == {2: 0.5}
+        assert len(net.calls) == 1  # not assayed again after the restart
+
+    asyncio.run(go())
+
+
 def test_state_file_is_public_json_bound_to_netuid(net, tmp_path):
     async def go():
         await net.submit("a", net.make("good"))
