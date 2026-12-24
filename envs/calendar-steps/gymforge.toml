@@ -1,0 +1,7 @@
+name = "calendar-steps"
+version = "0.1.0"
+skill_tags = ["dates", "instruction-following"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Follow date arithmetic in the Gregorian calendar; answer = the final date."

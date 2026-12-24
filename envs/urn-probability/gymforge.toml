@@ -1,0 +1,7 @@
+name = "urn-probability"
+version = "0.1.0"
+skill_tags = ["probability", "combinatorics"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Exact probability of a draw without replacement; answer = a reduced fraction."

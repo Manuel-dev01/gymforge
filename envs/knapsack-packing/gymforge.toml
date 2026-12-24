@@ -1,0 +1,7 @@
+name = "knapsack-packing"
+version = "0.1.0"
+skill_tags = ["optimization", "planning"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "0/1 knapsack; answer = the largest total value that fits the weight limit."

@@ -1,0 +1,7 @@
+name = "mixed-bases"
+version = "0.1.0"
+skill_tags = ["number-representation", "arithmetic"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Add and subtract numbers written in different bases; answer = the result in a given base."

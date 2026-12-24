@@ -1,0 +1,7 @@
+name = "polygon-area"
+version = "0.1.0"
+skill_tags = ["geometry", "arithmetic"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Area of a simple polygon with integer corners; answer = twice the area."

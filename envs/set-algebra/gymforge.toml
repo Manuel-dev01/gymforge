@@ -1,0 +1,7 @@
+name = "set-algebra"
+version = "0.1.0"
+skill_tags = ["sets", "logic"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Evaluate a chain of set operations; answer = the resulting elements in ascending order."

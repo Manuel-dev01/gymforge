@@ -1,0 +1,7 @@
+name = "grid-route"
+version = "0.1.0"
+skill_tags = ["planning", "spatial"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Cheapest four-directional route through a grid of cell costs; answer = its cost."

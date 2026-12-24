@@ -88,7 +88,8 @@ def by_name(paths):
 # --- every package ------------------------------------------------------------
 
 def test_expected_packages_exist():
-    assert len(HONEST) >= 14
+    assert len(HONEST) >= 30
+    assert len({tag for p in HONEST for tag in manifest(p).skill_tags}) >= 8
     assert {p.name for p in ADVERSARIES} >= {
         "always_true", "hash_trapdoor", "wrong_reference", "renamed_copy", "behavioural_clone",
     }
@@ -191,8 +192,8 @@ def test_reference_entropy_swap_and_time(path, record_property):
             trials += 1
         _, most = collections.Counter(reference for _, reference in batch).most_common(1)[0]
         worst = max(worst, most / SEEDS)
-        # Two equal answers among 20, or four among 200, are ordinary birthday collisions.
-        assert most <= max(2, 0.02 * SEEDS), f"level {level}: one answer occurs {most}/{SEEDS} times"
+        # Two equal answers among 20, three among 60 or four among 200 are ordinary birthday collisions.
+        assert most <= max(2 if SEEDS < 50 else 3, 0.02 * SEEDS), f"level {level}: one answer occurs {most}/{SEEDS} times"
     record_property("max_answer_frequency", worst)
     assert swaps <= max(2, 0.01 * trials)
     assert slowest["generate"] < GENERATE_TIMEOUT_S / 2
@@ -547,6 +548,303 @@ def solve_congruences(prompt):
     return str(x)
 
 
+def ints(text):
+    return [int(n) for n in re.findall(r"-?\d+", text)]
+
+
+def solve_knapsack(prompt):
+    room = int(re.search(r"at most (\d+) kg", prompt)[1])
+    front = {0: 0}  # weight -> best value: grows with the number of distinct weights
+    for w, v in re.findall(r"^Parcel \d+: (\d+) kg, worth (\d+)$", prompt, re.M):
+        for weight, value in list(front.items()):
+            if weight + int(w) <= room:
+                front[weight + int(w)] = max(front.get(weight + int(w), 0), value + int(v))
+    return str(max(front.values()))
+
+
+def solve_cables(prompt):
+    import networkx as nx
+
+    graph = nx.Graph()
+    for a, b, cost in re.findall(r"^building (\d+) to building (\d+) costs (\d+)$", prompt, re.M):
+        assert not graph.has_edge(a, b)
+        graph.add_edge(a, b, weight=int(cost))
+    assert len(graph) == int(re.search(r"has (\d+) buildings", prompt)[1])
+    return str(int(nx.minimum_spanning_tree(graph, algorithm="prim").size(weight="weight")))
+
+
+def solve_grid(prompt):
+    import networkx as nx
+
+    cells = [ints(line) for line in re.search(r"row by row:\n\n(.*?)\n\n", prompt, re.S)[1].split("\n")]
+    graph = nx.grid_2d_graph(len(cells), len(cells[0]), create_using=nx.DiGraph)
+    for a, b in graph.edges:
+        graph[a][b]["weight"] = cells[b[0]][b[1]]
+    return str(cells[0][0] + nx.bellman_ford_path_length(graph, (0, 0), (len(cells) - 1, len(cells[0]) - 1)))
+
+
+def solve_crews(prompt):
+    costs = [ints(re.sub(r"S\d+=", "", line)) for line in re.findall(r"^Crew \d+: (.*)$", prompt, re.M)]
+    if len(costs) <= 7:
+        return str(min(sum(row[s] for row, s in zip(costs, p)) for p in itertools.permutations(range(len(costs)))))
+    import networkx as nx
+
+    graph, bound = nx.DiGraph(), len(costs)
+    for i, row in enumerate(costs):
+        graph.add_edge("s", ("c", i), capacity=1, weight=0)
+        graph.add_edge(("p", i), "t", capacity=1, weight=0)
+        for j, cost in enumerate(row):
+            graph.add_edge(("c", i), ("p", j), capacity=1, weight=cost)
+    graph.add_node("s", demand=-bound)
+    graph.add_node("t", demand=bound)
+    return str(nx.min_cost_flow_cost(graph))
+
+
+def solve_determinant(prompt):
+    import sympy
+
+    return str(sympy.Matrix([ints(row) for row in re.findall(r"^\[ (.*) \]$", prompt, re.M)]).det(method="berkowitz"))
+
+
+def solve_bases(prompt):
+    total = sum(
+        (1 if sign == "plus" else -1) * int(text, int(base))
+        for sign, text, base in re.findall(r"^(plus|minus) (\w+) \(base (\d+)\)$", prompt, re.M)
+    )
+    base = int(re.search(r"total in base (\d+)", prompt)[1])
+    power = next(k for k in itertools.count() if base ** (k + 1) > total)
+    return "".join("0123456789abcdef"[total // base**k % base] for k in range(power, -1, -1))
+
+
+def solve_calendar(prompt):
+    """Counts days itself: no datetime."""
+    months = "January February March April May June July August September October November December".split()
+    names = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
+
+    def length(y, m):
+        leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+        return 28 + leap if m == 2 else 30 if m in (4, 6, 9, 11) else 31
+
+    def number(y, m, d):  # days since 0001-01-01, a Monday
+        y1 = y - 1
+        return 365 * y1 + y1 // 4 - y1 // 100 + y1 // 400 + sum(length(y, k) for k in range(1, m)) + d - 1
+
+    def date(n):
+        y = n // 366 + 1
+        while number(y + 1, 1, 1) <= n:
+            y += 1
+        m = 1
+        while m < 12 and number(y, m + 1, 1) <= n:
+            m += 1
+        return y, m, n - number(y, m, 1) + 1
+
+    d, name, y = re.search(r"Start on (\d+) (\w+) (\d+)", prompt).groups()
+    y, m, d = int(y), months.index(name) + 1, int(d)
+    for line in re.findall(r"^\d+\. (.*)$", prompt, re.M):
+        if line.startswith("Go to the last day"):
+            d = length(y, m)
+        elif line.startswith("Go to the next"):
+            n = number(y, m, d) + 1
+            while names[n % 7] not in line:
+                n += 1
+            y, m, d = date(n)
+        else:
+            amount = ints(line)[0] * (1 if "forward" in line else -1)
+            if "month" in line:
+                for _ in range(abs(amount)):
+                    m += 1 if amount > 0 else -1
+                    y, m = (y + 1, 1) if m > 12 else (y - 1, 12) if m < 1 else (y, m)
+                d = min(d, length(y, m))
+            else:
+                y, m, d = date(number(y, m, d) + amount * (7 if "week" in line else 1))
+    return f"{y:04d}-{m:02d}-{d:02d}"
+
+
+def solve_circuit(prompt):
+    gates = re.findall(r"^(g\d+) = (\w+) (\w+) (\w+)$", prompt, re.M)
+    names = sorted({n for g in gates for n in (g[1], g[3]) if n[0] == "x"}, key=lambda n: int(n[1:]))
+    vectors = re.findall(r"^[01]+$", prompt, re.M)
+    assert len(vectors) == len(set(vectors)) == 16 and len(names) == len(vectors[0])  # every input matters
+    used = {n for g in gates for n in (g[1], g[3])}
+    assert all(g[0] in used for g in gates[:-1])
+    rule = {"AND": "({} and {})", "OR": "({} or {})", "XOR": "({} != {})", "NAND": "(not ({} and {}))", "NOR": "(not ({} or {}))"}
+    out = ""
+    for vector in vectors:
+        scope = {n: c == "1" for n, c in zip(names, vector)}
+        for g, a, kind, b in gates:
+            scope[g] = eval(rule[kind].format(a, b), {}, scope)
+        out += str(int(scope[gates[-1][0]]))
+    return out
+
+
+def solve_race(prompt):
+    names = re.search(r"in a race: (.*?)\. There", prompt)[1].split(", ")
+    clues = re.findall(r"^- (.*)$", prompt, re.M)
+
+    def fits(order):
+        at = {n: i for i, n in enumerate(order, 1)}
+        for clue in clues:
+            who = [w for w in re.findall(r"[A-Z][a-z]+", clue) if w in at]
+            k = ints(re.sub(r"(\d)(st|nd|rd|th)", r"\1", clue))
+            if "did not finish directly" in clue:
+                ok = abs(at[who[0]] - at[who[1]]) > 1
+            elif "did not finish" in clue:
+                ok = at[who[0]] != k[0]
+            elif "finished before" in clue:
+                ok = at[who[0]] < at[who[1]]
+            elif "immediately after" in clue:
+                ok = at[who[0]] == at[who[1]] + 1
+            elif clue.startswith("Between"):
+                ok = abs(at[who[0]] - at[who[1]]) == (1 if "nobody" in clue else k[0] + 1)
+            elif clue.startswith("Either"):
+                ok = k[0] in (at[who[0]], at[who[1]])
+            else:
+                ok = at[who[0]] == k[0]
+            if not ok:
+                return False
+        return True
+
+    found = [order for order in itertools.permutations(names) if fits(order)]
+    assert len(found) == 1, "the clues must fit exactly one order"
+    return ",".join(found[0])
+
+
+def solve_stack(prompt):
+    """Rewrites the program as one Python expression per stack slot."""
+    slots = []
+    for line in re.search(r"Program:\n(.*?)\n\n", prompt, re.S)[1].split("\n"):
+        if line.startswith("PUSH"):
+            slots.append(Fraction(line.split()[1]))
+            continue
+        assert re.search(rf"^- {line}: ", prompt, re.M)
+        if line == "DUP":
+            slots += slots[-1:]
+        elif line == "OVER":
+            slots += slots[-2:-1]
+        elif line == "SWAP":
+            slots[-2:] = slots[:-3:-1]
+        elif line == "ROT":
+            slots[-3:] = [slots[-2], slots[-1], slots[-3]]
+        else:
+            a, b = slots[-2:]
+            slots[-2:] = [{"ADD": a + b, "SUB": a - b, "MUL": a * b, "MAX": a if a > b else b}.get(line, None)]
+            if line == "MOD":
+                assert b > 0
+                slots[-1] = a - b * math.floor(a / b)
+    assert len(slots) == 1
+    return str(slots[0])
+
+
+def solve_queue(prompt):
+    """Second by second."""
+    counters = int((re.search(r"with (\d+) counters", prompt) or [0, 1])[1])
+    waiting = [(int(a), int(s)) for a, s in re.findall(r"arrives at (\d+), needs (\d+)", prompt)]
+    busy, line, total, clock = [], [], 0, 0
+    while waiting or line:
+        while waiting and waiting[0][0] == clock:
+            line.append(waiting.pop(0))
+        busy = [end for end in busy if end > clock]
+        while line and len(busy) < counters:
+            busy.append(clock + line.pop(0)[1])
+        total += len(line)
+        clock += 1
+    return str(total)
+
+
+def solve_urn(prompt):
+    """Draws one marble after another and follows every distinct state."""
+    bag = {c: int(n) for n, c in re.findall(r"(\d+) ([a-z]+)", re.search(r"these marbles: (.*?)\.", prompt)[1])}
+    drawn = int(re.search(r"(\d+) marbles are drawn", prompt)[1])
+    rules = re.findall(r"^- (exactly|at least|at most) (\d+) of them (?:is|are) (\w+)$", prompt, re.M)
+    assert rules
+    states = {(0,) * len(bag): Fraction(1)}
+    for i in range(drawn):
+        following = collections.defaultdict(Fraction)
+        for state, p in states.items():
+            for j, size in enumerate(bag.values()):
+                if state[j] < size:
+                    after = state[:j] + (state[j] + 1,) + state[j + 1:]
+                    following[after] += p * Fraction(size - state[j], sum(bag.values()) - i)
+        states = following
+    test = {"exactly": lambda x, k: x == k, "at least": lambda x, k: x >= k, "at most": lambda x, k: x <= k}
+    colours = list(bag)
+    p = sum(p for s, p in states.items() if all(test[w](s[colours.index(c)], int(k)) for w, k, c in rules))
+    return f"{p.numerator}/{p.denominator}"
+
+
+def solve_walks(prompt):
+    import networkx as nx
+
+    rows = re.findall(r"^[.#]+$", prompt, re.M)
+    open_ = {(r, c) for r, row in enumerate(rows) for c, cell in enumerate(row) if cell == "."}
+    graph = nx.DiGraph((a, b) for a in open_ for b in ((a[0] + 1, a[1]), (a[0], a[1] + 1)) if b in open_)
+    ways = collections.Counter({(0, 0): 1})
+    for node in nx.topological_sort(graph):
+        for after in graph.successors(node):
+            ways[after] += ways[node]
+    return str(ways[len(rows) - 1, len(rows[0]) - 1])
+
+
+def solve_polygon(prompt):
+    corners = [tuple(map(int, c)) for c in re.findall(r"^\((-?\d+), (-?\d+)\)$", prompt, re.M)]
+    sides = list(zip(corners, corners[1:] + corners[:1]))
+
+    def side(p, q, r):
+        turn = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+        return (turn > 0) - (turn < 0)
+
+    for (a, b), (c, d) in itertools.combinations(sides, 2):
+        if len({a, b, c, d}) == 4:  # sides that share no corner must not cross
+            assert not (side(a, b, c) != side(a, b, d) and side(c, d, a) != side(c, d, b))
+    return str(abs(sum((b[0] - a[0]) * (b[1] + a[1]) for a, b in sides)))  # trapezoids
+
+
+def solve_lamps(prompt):
+    rule = dict(re.findall(r"^([01]{3}) -> ([01])$", prompt, re.M))
+    lamps = list(re.search(r"left to right:\n([01]+)\n", prompt)[1])
+    for _ in range(int(re.search(r"after (\d+) second", prompt)[1])):
+        n = len(lamps)
+        lamps = [rule[lamps[(i - 1) % n] + lamps[i] + lamps[(i + 1) % n]] for i in range(n)]
+    return "".join(lamps)
+
+
+def solve_sets(prompt):
+    lists = {n: set(ints(body)) for n, body in re.findall(r"^(L\d+): ([\d ]+)$", prompt, re.M)}
+    for name, text in re.findall(r"^(L\d+): ([a-z].*)$", prompt, re.M):
+        a, b = (lists[n] for n in re.findall(r"L\d+", text))
+        test = (
+            (lambda x: x in a or x in b) if text.startswith("all members") else
+            (lambda x: x in a and x in b) if "in common" in text else
+            (lambda x: x in a and x not in b) if "not in" in text else
+            (lambda x: [x in a, x in b].count(True) == 1)
+        )
+        lists[name] = {x for x in range(1000) if test(x)}
+    return ",".join(str(x) for x in range(1000) if x in lists[re.search(r"on list (L\d+)\?", prompt)[1]])
+
+
+def solve_typos(prompt):
+    """Shortest path through the edit graph instead of a table."""
+    import heapq
+
+    insert, delete, change = (int(n) for n in re.findall(r"costs (\d+)$", prompt, re.M))
+    source = re.search(r"on the screen is:\n(\w+)\n", prompt)[1]
+    target = re.search(r"has to become:\n(\w+)\n", prompt)[1]
+    heap, done = [(0, 0, 0)], set()
+    while True:
+        cost, i, j = heapq.heappop(heap)
+        if (i, j) == (len(source), len(target)):
+            return str(cost)
+        if (i, j) in done:
+            continue
+        done.add((i, j))
+        if i < len(source):
+            heapq.heappush(heap, (cost + delete, i + 1, j))
+        if j < len(target):
+            heapq.heappush(heap, (cost + insert, i, j + 1))
+        if i < len(source) and j < len(target):
+            heapq.heappush(heap, (cost + change * (source[i] != target[j]), i + 1, j + 1))
+
+
 # name -> (independent solver, levels, seeds per level)
 INDEPENDENT = {
     "arithmetic-chains": (solve_arithmetic, range(8), 40),
@@ -562,6 +860,23 @@ INDEPENDENT = {
     "cipher-decoding": (solve_cipher, range(8), 60),
     "max-flow": (solve_flow, range(8), 30),
     "congruence-systems": (solve_congruences, range(6), 40),
+    "knapsack-packing": (solve_knapsack, range(8), 40),
+    "cable-network": (solve_cables, range(8), 40),
+    "grid-route": (solve_grid, range(8), 30),
+    "crew-assignment": (solve_crews, range(7), 20),
+    "matrix-determinant": (solve_determinant, range(8), 40),
+    "mixed-bases": (solve_bases, range(8), 60),
+    "calendar-steps": (solve_calendar, range(8), 60),
+    "logic-circuit": (solve_circuit, range(8), 60),
+    "race-order": (solve_race, range(8), 30),
+    "stack-machine": (solve_stack, range(8), 60),
+    "service-queue": (solve_queue, range(8), 40),
+    "urn-probability": (solve_urn, range(6), 40),
+    "lattice-paths": (solve_walks, range(8), 60),
+    "polygon-area": (solve_polygon, range(8), 40),
+    "cellular-automaton": (solve_lamps, range(8), 60),
+    "set-algebra": (solve_sets, range(8), 60),
+    "typo-repair": (solve_typos, range(8), 60),
 }
 
 

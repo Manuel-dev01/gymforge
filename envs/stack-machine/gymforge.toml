@@ -1,0 +1,7 @@
+name = "stack-machine"
+version = "0.1.0"
+skill_tags = ["code", "tracing"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Run a program for a small stack machine; answer = the value left on top."

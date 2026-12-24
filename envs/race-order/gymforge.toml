@@ -1,0 +1,7 @@
+name = "race-order"
+version = "0.1.0"
+skill_tags = ["logic", "constraints"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Deduce a finishing order from clues; answer = the names, first to last."

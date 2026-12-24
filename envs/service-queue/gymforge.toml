@@ -1,0 +1,7 @@
+name = "service-queue"
+version = "0.1.0"
+skill_tags = ["simulation", "scheduling"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Simulate a first-come first-served queue; answer = the total waiting time."

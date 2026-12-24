@@ -1,0 +1,7 @@
+name = "cable-network"
+version = "0.1.0"
+skill_tags = ["graphs", "optimization"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Minimum spanning tree; answer = its total cost."
