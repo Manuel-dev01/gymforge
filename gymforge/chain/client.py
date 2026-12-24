@@ -175,6 +175,41 @@ class SubtensorChain:
     async def weights(self, mechid: int) -> dict[int, dict[int, float]]:
         return await self._client.weights.weights(netuid=self.netuid, mechid=mechid)
 
+    async def snapshot(self) -> dict[str, Any]:
+        """One metrics record: who earns what, as decided by whom, and what taking part costs."""
+        at = await self._client.at()
+        block = at.block
+        meta = await at.subnets.metagraph(netuid=self.netuid)
+        prices = {}
+        for mechid, name in ((cm.SMITH_MECH, "smith"), (cm.BREAKER_MECH, "breaker")):
+            burn = await at.identity.commit_burn(netuid=self.netuid, mechid=mechid, channel=cm.HASH_CHANNEL)
+            prices[name] = None if burn is None or burn["burn"] is None else float(burn["burn"].tao)
+        return {
+            "block": block,
+            "time": await self.block_time_of(block),
+            "netuid": self.netuid,
+            "owner_uid": await self.owner_uid(),
+            "register_tao": float((await at.subnets.burn(netuid=self.netuid)).tao),
+            "commit_tao": prices,
+            "neurons": [
+                {
+                    "uid": n.uid, "hotkey": n.hotkey, "permit": n.validator_permit,
+                    "incentive": round(n.incentive, 6), "dividends": round(n.dividends, 6),
+                    # A subnet's own token, not TAO.
+                    "emission": round(float(n.emission.alpha), 6), "stake": round(float(n.total_stake.alpha), 6),
+                    "last_update": n.last_update,
+                }
+                for n in meta.neurons
+            ],
+            "weights": {
+                str(mechid): {
+                    str(v): {str(u): round(w, 5) for u, w in row.items()}
+                    for v, row in (await at.weights.weights(netuid=self.netuid, mechid=mechid)).items() if row
+                }
+                for mechid in (cm.SMITH_MECH, cm.BREAKER_MECH)
+            },
+        }
+
     # -- writes --------------------------------------------------------------
 
     async def execute(self, intent: Any, wallet: Any, what: str = "", **kwargs: Any) -> Any:

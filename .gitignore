@@ -10,3 +10,5 @@ node_modules/
 *.log
 !scripts/testnet_setup.log
 /runs/
+/contracts/out/
+/contracts/cache/

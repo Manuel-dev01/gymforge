@@ -218,6 +218,93 @@ def audit(
         raise typer.Exit(1)
 
 
+# -------------------------------------------------------------------- exports
+
+export_app = typer.Typer(help="Use environments outside the subnet.", no_args_is_help=True)
+app.add_typer(export_app, name="export")
+
+
+def _accepted(source: Path) -> list:
+    """The packages in a folder of environments, or those a validator's state accepts."""
+    import json
+
+    from gymforge.export.episode import load_package
+
+    state = source / "validator_state.json"
+    if state.exists():
+        eps = json.loads(state.read_text(encoding="utf-8"))["eps"]
+        return [load_package(source / "packages" / f"{r['ep_hash']}.tar") for r in eps if r["status"] == "accepted"]
+    return [load_package(p) for p in sorted(source.iterdir()) if (p / "gymforge.toml").is_file()]
+
+
+@export_app.command("hf")
+def export_hf(
+    source: Path = typer.Argument(..., exists=True, file_okay=False, help="A validator's state, or a folder of packages."),
+    out: Path = typer.Option(..., help="Dataset directory. The sealed split's key is written next to it."),
+    name: str = typer.Option("Gymforge-1k"),
+    train: int = typer.Option(3, min=1, help="Train tasks per level."),
+    sealed: int = typer.Option(1, min=0, help="Sealed tasks per level."),
+) -> None:
+    """Write a Hugging Face dataset of tasks. Uploads nothing."""
+    from gymforge.ep.spec import EPError
+    from gymforge.export.episode import EpisodeError
+    from gymforge.export.hf_dump import dump
+    from gymforge.sandbox.base import SandboxError
+    from gymforge.sandbox.runner import get_runner
+
+    try:
+        counts = dump(_accepted(source), out, get_runner(), name=name, train_per_level=train, sealed_per_level=sealed)
+    except (EPError, EpisodeError, SandboxError, ValueError) as exc:
+        raise _die(str(exc)) from exc
+    typer.echo(f"{counts['train']} train and {counts['sealed']} sealed tasks in {out}")
+    typer.echo(f"keep to yourself: {out.with_name(out.name + '.sealed-key.jsonl')}")
+
+
+# ------------------------------------------------------------------- bounties
+
+bounty_app = typer.Typer(help="Patron bounties: the part that happens off chain.", no_args_is_help=True)
+app.add_typer(bounty_app, name="bounty")
+
+
+@bounty_app.command("sign")
+def bounty_sign(
+    ep_hash: str = typer.Argument(..., help="Hash of the package, as committed."),
+    address: str = typer.Argument(..., help="EVM address to be paid at."),
+    wallet: str = typer.Option(...), hotkey: str = typer.Option("default"),
+) -> None:
+    """Smith: prove with the hotkey where the package's bounties should go."""
+    from gymforge.bounty import BountyError, payout_message
+    from gymforge.chain.client import open_wallet
+
+    try:
+        message = payout_message(ep_hash, address)
+    except BountyError as exc:
+        raise _die(str(exc)) from exc
+    typer.echo("0x" + open_wallet(wallet, hotkey).hotkey.sign(message).hex())
+
+
+@bounty_app.command("check")
+def bounty_check(
+    ep_hash: str = typer.Argument(...),
+    address: str = typer.Argument(..., help="The Smith's EVM address."),
+    signature: str = typer.Argument(..., help="Output of `gymforge bounty sign`."),
+    bounty: int = typer.Option(..., help="Bounty number."),
+    skill_tag: str = typer.Option(...), min_q: int = typer.Option(..., help="In 1/10000."),
+    posted_at: float = typer.Option(..., help="Unix time of the block in which the bounty was posted."),
+    state: Path = typer.Option(..., exists=True, file_okay=False, help="Your validator's state."),
+    contract: str = typer.Option(...), rpc: str = typer.Option(...),
+    account: str = typer.Option("attester", help="Name of the key in cast's keystore."),
+) -> None:
+    """Attester: check a claim against your own verdict and print the vote to send."""
+    from gymforge.bounty import BountyError, attest_command, check_award
+
+    try:
+        vote = check_award(state, ep_hash, address, signature, skill_tag, min_q, posted_at)
+    except BountyError as exc:
+        raise _die(f"do not attest: {exc}") from exc
+    typer.echo(attest_command(contract, bounty, vote, rpc, account))
+
+
 # -------------------------------------------------------------------- neurons
 
 NETWORK = typer.Option("test", help='"test" or "local". Mainnet is refused.')
@@ -318,6 +405,37 @@ def breaker(
     _neuron(lambda chain: hunt(chain, open_wallet(wallet, hotkey), attacks, DirPublisher(out, base_url),
                                get_runner(), load_config(), _fetcher(network), interval, pool=pool or None),
             network, netuid)
+
+
+@app.command()
+def metrics(
+    netuid: int = NETUID, network: str = NETWORK,
+    out: Path = typer.Option(Path("metrics.jsonl"), help="Appended to."),
+    interval: float = typer.Option(600.0, help="Seconds between records."),
+    once: bool = typer.Option(False, "--once"),
+) -> None:
+    """Record incentives, emission, weights and prices from the chain."""
+    from gymforge.neurons.metrics import record
+
+    _neuron(lambda chain: record(chain, out, interval, 1 if once else None), network, netuid)
+
+
+@app.command()
+def up(
+    fleet: Path = typer.Argument(..., exists=True, dir_okay=False, help="See deploy/fleet.example.yaml."),
+    logs: Path = typer.Option(Path("logs"), help="One log per process, and status.json."),
+) -> None:
+    """Run a fleet of neurons and restart whatever dies or hangs."""
+    import logging
+
+    from gymforge.neurons.supervisor import FleetError, Supervisor, load_fleet
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    try:
+        processes = load_fleet(fleet)
+    except FleetError as exc:
+        raise _die(str(exc)) from exc
+    Supervisor(processes, logs).run()
 
 
 if __name__ == "__main__":
