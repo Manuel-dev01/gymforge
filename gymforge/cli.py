@@ -142,12 +142,13 @@ def forge(
     out: Path = typer.Option(..., help="Where accepted packages go; submit them with `gymforge smith`."),
     spec: list[Path] = typer.Option([], help="Skill brief (YAML). Default: all shipped ones."),
     attempts: int = typer.Option(4, min=1, help="Drafts per brief."),
+    max_usd: float = typer.Option(None, help="Spending limit for the whole run. Needs GF_SMITH_PRICE."),
     second_reader: bool = typer.Option(True, help="Have the model solve sample tasks without seeing the code."),
 ) -> None:
     """Let a language model write packages from skill briefs. Saves only what passes the Assay."""
     import logging
 
-    from gymforge.agents.reference_smith import SPECS, AgentError, ChatModel, SkillSpec
+    from gymforge.agents.reference_smith import SPECS, AgentError, BudgetSpent, ChatModel, SkillSpec
     from gymforge.agents.reference_smith import forge as write
     from gymforge.assay.config import load_config
     from gymforge.sandbox.runner import get_runner
@@ -155,7 +156,7 @@ def forge(
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     try:
-        model, runner = ChatModel.from_env(), get_runner()
+        model, runner = ChatModel.from_env(max_usd), get_runner()
     except AgentError as exc:
         raise _die(str(exc)) from exc
     failed = 0
@@ -166,6 +167,10 @@ def forge(
         except AgentError as exc:
             failed += 1
             typer.echo(f"error: {exc}", err=True)
+            if isinstance(exc, BudgetSpent):
+                break
+    if model.price:
+        typer.echo(f"spent ${model.spent:.3f} at the given price")
     if failed:
         raise typer.Exit(1)
 

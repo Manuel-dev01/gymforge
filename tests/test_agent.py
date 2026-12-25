@@ -95,3 +95,25 @@ def test_shipped_briefs_load_and_are_new_skills():
     specs = [SkillSpec.load(p) for p in SPECS.glob("*.yaml")]
     assert len(specs) >= 8 and all(p.stem == SkillSpec.load(p).name for p in SPECS.glob("*.yaml"))
     assert not {s.name for s in specs} & {p.name for p in (ROOT / "envs").iterdir()}
+
+
+def test_the_spending_limit_holds_before_a_call_is_made():
+    from gymforge.agents.reference_smith import BudgetSpent
+
+    calls = []
+
+    def reply(request):
+        calls.append(1)
+        if len(calls) == 2:
+            raise httpx.ReadTimeout("lost")
+        return httpx.Response(200, json={"choices": [{"message": {"content": "hi"}}],
+                                         "usage": {"prompt_tokens": 10, "completion_tokens": 100}})
+
+    model = ChatModel("m", "https://llm.test/v1", "secret", transport=httpx.MockTransport(reply), sleep=lambda s: None,
+                      max_tokens=1000, price=(1.0, 100.0), max_usd=0.25)
+    assert model.ask("s", "u") == "hi" and model.spent == pytest.approx(0.01001)
+    with pytest.raises(BudgetSpent):  # the lost reply counts in full, and so would the next one
+        model.ask("s", "u" * 60_000)
+    assert len(calls) == 2 and model.spent <= 0.25
+    with pytest.raises(AgentError, match="price"):
+        ChatModel("m", "https://llm.test/v1", "secret", max_usd=1.0)

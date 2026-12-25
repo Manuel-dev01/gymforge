@@ -49,6 +49,10 @@ class AgentError(RuntimeError):
     pass
 
 
+class BudgetSpent(AgentError):
+    pass
+
+
 @dataclass(frozen=True)
 class SkillSpec:
     name: str
@@ -63,29 +67,56 @@ class SkillSpec:
 
 
 class ChatModel:
-    """The smallest possible client for /chat/completions."""
+    """The smallest possible client for /chat/completions.
 
-    def __init__(self, model: str, base_url: str, api_key: str, *, max_tokens: int = 16_000,
+    With ``max_usd`` no request is sent that could push the spending past it, even if the
+    reply is as long as it may be. ``price`` is USD per million tokens, (input, output).
+    """
+
+    def __init__(self, model: str, base_url: str, api_key: str, *, max_tokens: int = 32_000,
+                 price: tuple[float, float] | None = None, max_usd: float | None = None,
                  transport: httpx.BaseTransport | None = None, sleep: Callable[[float], None] = time.sleep):
+        if max_usd is not None and price is None:
+            raise AgentError("a spending limit needs the model's price")
         self.model, self.max_tokens, self._sleep = model, max_tokens, sleep
-        self._http = httpx.Client(base_url=base_url.rstrip("/") + "/", timeout=300, transport=transport,
+        self.price, self.max_usd, self.spent = price, max_usd, 0.0
+        self._http = httpx.Client(base_url=base_url.rstrip("/") + "/", timeout=900, transport=transport,
                                   headers={"Authorization": f"Bearer {api_key}"})
 
     @classmethod
-    def from_env(cls) -> "ChatModel":
+    def from_env(cls, max_usd: float | None = None) -> "ChatModel":
         values = [os.environ.get(f"GF_SMITH_{k}", "") for k in ("MODEL", "BASE_URL", "API_KEY")]
         if not all(values):
             raise AgentError("set GF_SMITH_MODEL, GF_SMITH_BASE_URL and GF_SMITH_API_KEY")
-        return cls(*values)
+        price = None
+        if raw := os.environ.get("GF_SMITH_PRICE", ""):
+            try:
+                into, out = map(float, raw.split(","))
+                price = into, out
+            except ValueError as exc:
+                raise AgentError("GF_SMITH_PRICE must be two numbers: USD per million input,output tokens") from exc
+        return cls(*values, price=price, max_usd=max_usd)
+
+    def _cost(self, tokens_in: float, tokens_out: float) -> float:
+        return 0.0 if self.price is None else (tokens_in * self.price[0] + tokens_out * self.price[1]) / 1e6
 
     def ask(self, system: str, user: str, attempts: int = 4) -> str:
         body = {"model": self.model, "max_tokens": self.max_tokens,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         error = ""
+        worst = self._cost(len((system + user).encode()), self.max_tokens)  # a token is at least a byte
         for attempt in range(attempts):
+            if self.max_usd is not None and self.spent + worst > self.max_usd:
+                raise BudgetSpent(f"${self.spent:.2f} spent; another call could pass the limit of ${self.max_usd:g}")
+            self.spent += worst  # until we know better: a reply that is lost is billed too
             try:
                 resp = self._http.post("chat/completions", json=body)
-                if resp.status_code == 200:
+                if resp.status_code != 200:
+                    self.spent -= worst
+                else:
+                    usage = resp.json().get("usage") or {}
+                    if "completion_tokens" in usage:
+                        self.spent += self._cost(usage.get("prompt_tokens", 0), usage["completion_tokens"]) - worst
                     return resp.json()["choices"][0]["message"]["content"] or ""
                 error = f"HTTP {resp.status_code}"  # never the body: endpoints may echo credentials
                 if resp.status_code not in RETRY_STATUS:
