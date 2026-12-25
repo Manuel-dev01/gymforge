@@ -165,7 +165,8 @@ def judge_answer(response: str, reference: str, prompt: str) -> bool | list[str]
     """True if ``response`` gives the reference answer, False if it is another answer.
 
     A list means "right, but among competitors": it is to be treated as wrong if
-    the checker also accepts every string in the list.
+    the checker also accepts every string in the list. A reply too long to be judged
+    as a whole counts as right: padding must not turn a solution into a break.
     """
     text, truth_text = _plain(response), _plain(reference).strip()
     squeeze = lambda s: "".join(normalise(s).split())  # noqa: E731
@@ -175,18 +176,23 @@ def judge_answer(response: str, reference: str, prompt: str) -> bool | list[str]
     truth = as_number(truth_text)
     if truth is not None:
         rounding = not truth_text.lstrip("+-").isdigit()
-        found = list(_NUMERAL.finditer(text))[:_MAX_ITEMS]
+        found = list(_NUMERAL.finditer(text))
+        if len(found) > _MAX_ITEMS:
+            return True
         right = [m for m in found if _is_value(m.group(), truth, rounding)]
         if not right:
             joined = _NUMERAL.finditer(_GROUPED.sub("", text))
             return any(_is_value(m.group(), truth, rounding) for m in joined)
-        others = [m for m in found if m not in right]
+        spans = {m.span() for m in right}
+        others = [m for m in found if m.span() not in spans]
         return _swapped(text, right, others) if others else True
 
     want = [w.casefold() for w in _ITEM.findall(truth_text)]
-    if not want:
-        return False
-    found = list(_ITEM.finditer(text))[:_MAX_ITEMS]
+    if not want:  # nothing but symbols, such as "[]" or "<="
+        return squeeze(truth_text) in squeeze(text)
+    found = list(_ITEM.finditer(text))
+    if len(found) > _MAX_ITEMS:
+        return True
     have = [m.group().casefold() for m in found]
     if len(want) == 1:
         right = [m for m, w in zip(found, have) if w == want[0]]

@@ -161,6 +161,16 @@ def test_judge_answer(response, reference, right):
     assert (judge_answer(response, reference, "") is not False) is right
 
 
+@pytest.mark.parametrize("reference", ["3,5,9", "kiwi", "42", "[]", "<=", ""])
+@pytest.mark.parametrize("before", ["", "I think so.\n", "x " * 20_001, "7 " * 20_001, "\u2167 " * 9_000 + "\ufdfa" * 4_000])
+def test_nothing_put_before_a_right_answer_makes_it_wrong(before, reference):
+    assert judge_answer(f"{before}\nAnswer: {reference}", reference, "") is not False
+
+
+def test_other_symbols_are_still_wrong():
+    assert judge_answer("Answer: >=", "<=", "") is False and judge_answer("Answer: [1]", "[]", "") is False
+
+
 def test_only_constants_become_probes():
     constant = BreakClaim.new("ab" * 32, BREAKER, "universal", "x")
     assert probe_from_claim(constant)["template"] == "x"
