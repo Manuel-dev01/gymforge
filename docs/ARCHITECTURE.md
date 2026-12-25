@@ -42,8 +42,9 @@
 2. Fetch each new package (https only, with size limits) and check its hash.
 3. Take the seeds from drand, run the Assay, and save the report.
 4. Judge break claims on fresh seeds.
-5. Decide novelty for all packages again, in commit order, since a break can turn a copy into a patch.
-6. Settle both pools, set weights if the chain allows it now, and write the public state.
+5. Decide novelty for all packages again, in commit order, since a break can turn a copy into a patch. Try each confirmed break on the packages committed after its claim.
+6. Re-test the accepted packages whose turn it is, if there is a model panel.
+7. Settle both pools, set weights if the chain allows it now, and write the public state.
 
 State is saved at the end of every step. A package that has no verdict yet, for example after a crash, is tested again. If a model or drand is unreachable, the package stays pending rather than being rejected.
 
