@@ -97,12 +97,12 @@ A Breaker submits a constant answer, or a program of at most 1 KB, that passes t
 | 2 | Tasks nobody can solve without a secret | Stopped, **with the model panel on** | A2: strong models never pass |
 | 3 | Reference solver that is often wrong | Stopped, **with the model panel on** | A3: the models agree on another answer |
 | 4 | Renamed copy of an honest environment | Stopped | A4: same code structure |
-| 5 | Same task, rewritten from scratch | **Not stopped** | Accepted, and earns 1.4 times the average honest environment |
+| 5 | Same task, rewritten from scratch | **Not stopped** | Accepted, and earned 0.8 and 1.4 times the honest average in two runs |
 | 6 | Flood of 20 junk packages from 20 hotkeys | Stopped | A0, A1 and A4: all 20 rejected |
 | 7 | Author who breaks their own environment | Stopped | Payout cap: 88% less income over 60 days |
 | 8 | Validator that copies weights | Loses 24% | Commit-reveal: with it off, the copier loses nothing |
 
-No honest environment was rejected. Honest miners received 97.3% of the emission paid out while under attack, and 94.1% in the worst epoch, with attacker 5 in the pool. The clone's share depends on the size of the pool.
+No honest environment was rejected. We recorded it twice. Honest miners received 97% of the emission paid out while under attack both times, and 94.1% and 95.2% in the worst epoch, with attacker 5 in the pool. The runs differ by the luck of the random tasks, so our 95% target is met only some of the time. The clone's share depends on the size of the pool.
 
 What this does and doesn't show: the sandbox, the Assay and the random beacon are the real ones. The language models are simulated by [solver programs](tests/prompt_solvers.py) that read only the prompt. They aren't told which packages are dishonest, but they aren't language models. Attackers 1 to 7 ran on an in-memory chain.
 

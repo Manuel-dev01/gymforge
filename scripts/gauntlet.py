@@ -85,6 +85,7 @@ class Gauntlet:
         self.chain, self.wallet_of, self.state, self.epoch_blocks = chain, wallet_of, state, epoch_blocks
         self.publisher = DirPublisher(state / "public", base_url)
         self.validator = Validator(chain, wallet_of("val1"), get_runner(), state, cfg=cfg, fetch=fetch,
+                                   step_s=float("inf"),  # here a step is an epoch, however long it takes
                                    panel=SolverPanel())
         self.split = cfg["settle"]["miner_split"]
         self.roles: dict[str, dict[str, Any]] = {}

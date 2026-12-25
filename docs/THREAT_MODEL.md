@@ -2,9 +2,16 @@
 
 What an attacker might try, what stops it, and how we know. "Gauntlet" means the recorded run of [`scripts/gauntlet.py`](../scripts/gauntlet.py): 10 honest Smiths with 30 environments against attackers 1 to 7. The [dashboard](../dashboard) shows it.
 
-**How far the evidence goes.** The gauntlet used the real sandbox, tests and random beacon, but an in-memory chain, and solver programs in place of language models. Attacker 8 ran on a real local subtensor. Nothing here has run on the public testnet yet. The gauntlet was recorded with config 0.2.1, before the changes marked *new* below.
+**How far the evidence goes.** The gauntlet used the real sandbox, tests and random beacon, but an in-memory chain, and solver programs in place of language models. Attacker 8 ran on a real local subtensor. Nothing here has run on the public testnet yet. The changes marked *new* below came after the first of two recordings; the gauntlet doesn't include those attacks.
 
-**Result.** No honest environment was rejected. Honest miners received 97.3% of the emission paid out while under attack, and 94.1% in the worst epoch. Our target was 95%.
+**Result.** No honest environment was rejected. Our target was that honest miners keep 95% of the emission paid out.
+
+| Recording | While under attack | Worst epoch | Attacker 5's pay, relative to the honest average |
+|---|---|---|---|
+| Config 0.2.1 | 97.3% | 94.1% | 1.4 times |
+| Config 0.4.0 | 97.2% | 95.2% | 0.8 times |
+
+The difference is luck, not progress: attacker 5 was accepted both times, and its difficulty score depends on which random tasks it is tested on. With 8 tasks per level, a score can come out half or double.
 
 ## Miners
 
@@ -14,7 +21,7 @@ What an attacker might try, what stops it, and how we know. "Gauntlet" means the
 | 2 | Tasks nobody can solve without a secret | A2: strong models must pass somewhere. **Needs the model panel, which is off by default** | Rejected (simulated models) |
 | 3 | A reference solution that is often wrong | A3: models that agree with each other but not with the reference. **Also needs the panel** | Rejected (simulated models) |
 | 4 | A renamed copy | A4 compares code structure; the earliest commit wins | Rejected |
-| 5 | **The same task, rewritten from scratch** | None that works | **Accepted, and paid 1.4 times the average honest environment** |
+| 5 | **The same task, rewritten from scratch** | None that works | **Accepted, and paid about as much as an honest environment** |
 | 6 | 20 junk packages from 20 hotkeys | A0, A1, A4; every commit costs TAO | All 20 rejected |
 | 7 | Breaking your own environment | Break pay is capped, and the environment's income is burned | 88% less income over 60 days |
 | – | Copying a package seen on chain | The hash includes the hotkey | Rejected in `cp2_demo.sh`, on a real local chain |
