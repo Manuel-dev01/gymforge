@@ -1,0 +1,7 @@
+name = "resistor-network"
+version = "0.1.0"
+skill_tags = ["physics", "graphs"]
+answer_mode = "unique"
+levels = 8
+license = "Apache-2.0"
+description = "Resistor networks with integer ohms; exact equivalent resistance as a reduced fraction."

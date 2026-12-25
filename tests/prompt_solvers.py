@@ -420,35 +420,50 @@ def solve_circuit(prompt):
 
 
 def solve_race(prompt):
+    """Seats one runner after the other, next always the one with most clues to those seated."""
     names = re.search(r"in a race: (.*?)\. There", prompt)[1].split(", ")
-    clues = re.findall(r"^- (.*)$", prompt, re.M)
 
-    def fits(order):
-        at = {n: i for i, n in enumerate(order, 1)}
-        for clue in clues:
-            who = [w for w in re.findall(r"[A-Z][a-z]+", clue) if w in at]
-            k = ints(re.sub(r"(\d)(st|nd|rd|th)", r"\1", clue))
-            if "did not finish directly" in clue:
-                ok = abs(at[who[0]] - at[who[1]]) > 1
-            elif "did not finish" in clue:
-                ok = at[who[0]] != k[0]
-            elif "finished before" in clue:
-                ok = at[who[0]] < at[who[1]]
-            elif "immediately after" in clue:
-                ok = at[who[0]] == at[who[1]] + 1
-            elif clue.startswith("Between"):
-                ok = abs(at[who[0]] - at[who[1]]) == (1 if "nobody" in clue else k[0] + 1)
-            elif clue.startswith("Either"):
-                ok = k[0] in (at[who[0]], at[who[1]])
-            else:
-                ok = at[who[0]] == k[0]
-            if not ok:
-                return False
-        return True
+    def read(clue):
+        if clue.startswith("Exactly one of"):
+            (who1, k1, test1), (who2, k2, test2) = map(read, re.search(r"\((.*)\) or \((.*)\)", clue).groups())
+            n = len(who1)
+            return who1 + who2, 0, lambda *at: test1(*at[:n], k1) != test2(*at[n:-1], k2)
+        who = [w for w in re.findall(r"[A-Z][a-z]+", clue) if w in names]
+        k = (ints(re.sub(r"(\d)(st|nd|rd|th)", r"\1", clue)) or [0])[0]
+        if "did not finish directly" in clue:
+            test = lambda a, b, k: abs(a - b) > 1  # noqa: E731
+        elif "did not finish" in clue:
+            test = lambda a, k: a != k  # noqa: E731
+        elif "finished before" in clue:
+            test = lambda a, b, k: a < b  # noqa: E731
+        elif "immediately after" in clue:
+            test = lambda a, b, k: a == b + 1  # noqa: E731
+        elif clue.startswith("Between"):
+            test = lambda a, b, k: abs(a - b) == k + 1  # noqa: E731
+        elif clue.startswith("Either"):
+            test = lambda a, b, k: k in (a, b)  # noqa: E731
+        else:
+            test = lambda a, k: a == k  # noqa: E731
+        return who, k, test
 
-    found = [order for order in itertools.permutations(names) if fits(order)]
+    clues = [read(c) for c in re.findall(r"^- (.*)$", prompt, re.M)]
+    found = []
+
+    def seat(at):
+        if len(at) == len(names):
+            found.append(",".join(sorted(at, key=at.get)))
+            return
+        ties = {n: sum(n in who and (len(who) == 1 or not at.keys().isdisjoint(who)) for who, _, _ in clues)
+                for n in names if n not in at}
+        n = max(ties, key=ties.get)
+        for spot in set(range(1, len(names) + 1)) - set(at.values()):
+            now = {**at, n: spot}
+            if all(test(*(now[w] for w in who), k) for who, k, test in clues if n in who and all(w in now for w in who)):
+                seat(now)
+
+    seat({})
     assert len(found) == 1, "the clues must fit exactly one order"
-    return ",".join(found[0])
+    return found[0]
 
 
 def solve_stack(prompt):

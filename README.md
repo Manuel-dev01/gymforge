@@ -154,8 +154,10 @@ See the 31 packages in [`envs/`](envs) for examples, and run `gymforge assay <di
 Or let a model write it. `gymforge forge` turns a [skill brief](gymforge/agents/skill_specs) into a package with any OpenAI-compatible model, runs the Assay in the sandbox, feeds the findings back, and saves only what passes. Set `GF_SMITH_BASE_URL`, `GF_SMITH_API_KEY` and `GF_SMITH_MODEL` first.
 
 ```bash
-gymforge forge --out my-envs
+gymforge forge --out my-envs --max-usd 1      # the limit needs GF_SMITH_PRICE
 ```
+
+[`examples/forged`](examples/forged) holds the first package that a real model wrote this way, for $0.13.
 
 ## Use the environments
 

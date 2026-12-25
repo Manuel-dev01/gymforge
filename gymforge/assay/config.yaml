@@ -7,7 +7,7 @@ seeds:
   delay_s: 660             # the drand round comes this long after the commit: later than reveal_s,
                            # so nobody can look at the tasks first and then decide whether to reveal
 limits:                    # seconds of sandbox time, counted by the harness
-  package_s: 300           # one package, A0 to A4; ours take 3 to 75
+  package_s: 300           # one package, A0 to A4; ours take 3 to 10
   claim_s: 300             # one break claim, or one known break tried on a new package
 
 a0:

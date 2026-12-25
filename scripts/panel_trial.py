@@ -18,6 +18,7 @@ import json
 import os
 import sys
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,17 +91,19 @@ def main(a: argparse.Namespace, panel: HttpPanel | None = None, runner=None) -> 
         print("Put DEEPSEEK_API_KEY=... into repo/.env first.")
         return 2
     config, names = trial_config(), a.envs.split(",")
+    config = replace(config, models=tuple(m for m in config.models if a.model in m.id))
     factor = price_factor(datetime.datetime.now(datetime.timezone.utc))
     packages = [load_dir(ROOT / "envs" / name) for name in names]
     panel, runner = panel or HttpPanel(config, ""), runner or get_runner()
     cfg, cache, out = load_config(), TranscriptCache(a.out / "cache"), {}
     for name, package in zip(names, packages):
+        levels = [int(x) for x in a.levels.split(",")] if a.levels else range(package.manifest.levels)
         spent = factor * panel.usage_totals()["cost_usd"]
-        worst = factor * ceiling(config, package.manifest.levels * a.tasks)
+        worst = factor * ceiling(config, len(levels) * a.tasks)
         if spent + worst > a.max_usd:
             print(f"stopping before {name}: ${spent:.2f} spent, and it could cost ${worst:.2f} more (--max-usd {a.max_usd:g})")
             break
-        cells = [(1_000_000 + a.seed + i, level) for level in range(package.manifest.levels) for i in range(a.tasks)]
+        cells = [(1_000_000 + a.seed + i, level) for level in levels for i in range(a.tasks)]
         tasks = [r.value for r in runner.run(package, [generate_op(s, lv) for s, lv in cells])]
         try:
             t = ask_panel(package, runner, cfg, cells, tasks, panel, cache)
@@ -120,6 +123,8 @@ def main(a: argparse.Namespace, panel: HttpPanel | None = None, runner=None) -> 
 def arguments(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--envs", default=DEFAULT)
+    ap.add_argument("--levels", default="", help="such as 5,7; all by default")
+    ap.add_argument("--model", default="", help="part of a model's name; both by default")
     ap.add_argument("--tasks", type=int, default=2, help="per level")
     ap.add_argument("--max-usd", type=float, default=1.0, help="never exceeded, even if every reply is as long as it may be")
     ap.add_argument("--seed", type=int, default=0)

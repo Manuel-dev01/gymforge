@@ -25,8 +25,17 @@ Two tasks per level are few: a cell can only be 0, 50 or 100, so read single cel
 
 ## What follows
 
-1. Make `race-order` harder, or drop it.
+1. Make `race-order` harder. **Done the same night**, see below.
 2. Raise the panel's token limit before it goes live. That costs more: `deepseek-v4-pro` used 4,000 tokens per reply on average, so the cost figures in [ECONOMICS.md](ECONOMICS.md) are too low for thinking models.
 3. Look for environments whose hard levels need insight rather than length.
 
-The check cost $0.85 at list price. To repeat it: `python scripts/panel_trial.py --max-usd 1`.
+## race-order, second version
+
+| Version | deepseek-flash | deepseek-v4-pro |
+|---|---|---|
+| First | 100 at every level | 100 at every level |
+| Second | 100 100 100 100 100 100 0 0 | 50 50 at the two hardest levels, the others not asked |
+
+Adding runners alone didn't help: with 14 of them, `deepseek-v4-pro` still solved all four tasks we tried at two of the hard levels. What helped was a new kind of clue, "exactly one of these two statements is true", which can't be followed in a chain. The hardest level now has only nine runners. The failures are still replies that ran out of tokens.
+
+The check cost $0.95 at list price, including the attempts on `race-order`. To repeat it: `python scripts/panel_trial.py --max-usd 1`.

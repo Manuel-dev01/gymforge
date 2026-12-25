@@ -17,7 +17,7 @@ The two groups are paid from separate pools, so finding holes stays worthwhile h
 1. **Commit.** The Smith puts `sha256(package || hotkey)` on chain. Each commit burns a little TAO, at a price that rises with demand.
 2. **Reveal.** A second commit gives the download address. The validator checks the file against the hash. Because the hash contains the hotkey, nobody can resubmit someone else's file as their own. **The reveal must be on chain within 10 minutes of the commit.** A later one is rejected.
 3. **Draw seeds.** The test seeds come from the first [drand](https://drand.love) round published at least 11 minutes after the commit, so after the reveal deadline. The Smith can't know the tasks before revealing, and the validator can't choose them.
-4. **Assay.** Five stages, in a container without network access. A failed stage ends the test, and so does using more than 5 minutes of sandbox time. Our own packages take 3 to 75 seconds.
+4. **Assay.** Five stages, in a container without network access. A failed stage ends the test, and so does using more than 5 minutes of sandbox time. The packages of ours that we measured take 3 to 10 seconds.
 
 | Stage | Passes if |
 |---|---|

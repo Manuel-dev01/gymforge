@@ -1,5 +1,5 @@
 name = "race-order"
-version = "0.1.0"
+version = "0.2.0"
 skill_tags = ["logic", "constraints"]
 answer_mode = "unique"
 levels = 8
