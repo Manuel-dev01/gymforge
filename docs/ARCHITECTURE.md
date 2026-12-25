@@ -7,7 +7,7 @@
  commit hash ──────────────► mech 0, channel 1
  upload the file
  reveal address ───────────► mech 0, channel 2 ───────────────► fetch, check hash
-                             drand round after the commit ────► test seeds
+                             drand, 11 min after the commit ──► test seeds
                                                                 A0, A1 ── sandbox
  Breaker                                                        A2, A3 ── model panel
  ───────                                                        A4 ────── fingerprints
@@ -39,22 +39,22 @@
 ## One validator step
 
 1. Read reveals from both mechanisms, and keep those that match an earlier hash commitment.
-2. Fetch each new package (https only, with size limits) and check its hash.
+2. Reject what was revealed late. Fetch each new package (https only, with size limits) and check its hash. A wrong or missing file is tried five times.
 3. Take the seeds from drand, run the Assay, and save the report.
 4. Judge break claims on fresh seeds.
 5. Decide novelty for all packages again, in commit order, since a break can turn a copy into a patch. Try each confirmed break on the packages committed after its claim.
 6. Re-test the accepted packages whose turn it is, if there is a model panel.
-7. Settle both pools, set weights if the chain allows it now, and write the public state.
+7. Settle both pools, write the public state, and set weights if the last ones are 100 blocks old.
 
-State is saved at the end of every step. A package that has no verdict yet, for example after a crash, is tested again. If a model or drand is unreachable, the package stays pending rather than being rejected.
+After 10 minutes a step starts nothing new; the rest of the queue waits for the next step. State is saved at the end of every step. A package that has no verdict yet, for example after a crash, is tested again. If a model or drand is unreachable, the package stays pending rather than being rejected.
 
 ## Decisions worth knowing
 
 - **Reproducible.** A report depends only on the package, the drand round, the model transcripts and the config. The same inputs give the same digest, which is what makes the audit possible.
 - **The auditor is the validator's own code**, fed with published files, each checked first. There is no second implementation that could drift.
-- **One module imports the Bittensor SDK** (`chain/client.py`), and it refuses mainnet.
+- **One module talks to the chain** (`chain/client.py`), and it accepts only the testnet and local nodes. The bounty commands also use the SDK, to check signatures.
 - **The sandbox is Docker only.** A subprocess runner exists for development, prints a warning, and is never used to validate. The OpenEnv image does use it, because there the container itself is the sandbox.
-- **Settings live in one place each**: `assay/config.yaml`, `panel/models.yaml` and `chain/pricing.py`. Changing a threshold means a new config version, which reports record.
+- **Settings live in one place each**: `assay/config.yaml`, `panel/models.yaml` and `chain/pricing.py`, apart from a few thresholds that are constants in the code. Changing a threshold means a new config version, which reports record.
 
 ## Limits
 

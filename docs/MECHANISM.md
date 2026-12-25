@@ -15,15 +15,15 @@ The two groups are paid from separate pools, so finding holes stays worthwhile h
 ## From submission to score
 
 1. **Commit.** The Smith puts `sha256(package || hotkey)` on chain. Each commit burns a little TAO, at a price that rises with demand.
-2. **Reveal.** A second commit gives the download address. The validator checks the file against the hash. Because the hash contains the hotkey, nobody can resubmit someone else's file as their own.
-3. **Draw seeds.** The test seeds come from the first [drand](https://drand.love) round published at least 60 seconds after the commit. The Smith couldn't have known them, and the validator can't choose them.
-4. **Assay.** Five stages, in a container without network access. A failed stage ends the test.
+2. **Reveal.** A second commit gives the download address. The validator checks the file against the hash. Because the hash contains the hotkey, nobody can resubmit someone else's file as their own. **The reveal must be on chain within 10 minutes of the commit.** A later one is rejected.
+3. **Draw seeds.** The test seeds come from the first [drand](https://drand.love) round published at least 11 minutes after the commit, so after the reveal deadline. The Smith can't know the tasks before revealing, and the validator can't choose them.
+4. **Assay.** Five stages, in a container without network access. A failed stage ends the test, and so does using more than 5 minutes of sandbox time. Our own packages take 3 to 75 seconds.
 
 | Stage | Passes if |
 |---|---|
 | A0 Conformance | The package is well-formed, within its limits, and gives identical results when repeated (8 seeds per level) |
 | A1 Soundness | The reference answer passes on at least 99% of 64 tasks, and no kind of junk reply averages more than 2% |
-| A2 Learnability | Pass rates fall as levels rise. Strong models pass at least 25% somewhere, and at most 50% at the top level |
+| A2 Learnability | Pass rates fall as levels rise. Strong models pass at least 25% somewhere, and at the top level not significantly more than 50% (11 of 16 can still pass) |
 | A3 Consensus | Strong models from different labs agree on an answer other than the reference in at most 10% of tasks (5–10% costs 70% of the score) |
 | A4 Novelty | It isn't a copy of an earlier package (the earliest commit has priority), and attacks that already broke other packages don't break it |
 
@@ -53,7 +53,7 @@ Without a panel nothing is re-tested. Like A2 and A3, this has only run on simul
 
 ## Breaking
 
-A Breaker commits a claim, then reveals a constant reply or a program of at most 1 KB. The validator runs it on fresh tasks, drawn the same way as the test seeds: 24 per level to find suspicious levels, then 96 on each of those.
+A Breaker commits a claim, then reveals a constant reply or a program of at most 1 KB. The 10-minute reveal deadline applies here too, so a Breaker can't sit on a claim until somebody else finds the hole. The validator runs the claim on fresh tasks, drawn the same way as the test seeds: 24 per level to find suspicious levels, then 96 on each of those.
 
 A passing reply counts only if it shows that the checker pays for something other than solving:
 
@@ -63,17 +63,18 @@ A passing reply counts only if it shows that the checker pays for something othe
 | Wrong | differs from the reference answer and passes anyway | 20%, or 10% for a claim against the reference |
 | Blind | comes from a rule that never reads the task, such as "the third number in the prompt" | 20% of tasks |
 
-A short program that computes the right answer isn't a break. With 96 tasks, a level that wrongly pays 5% of the time has a 4-in-100-million chance of reaching the 20% threshold.
+A short program that computes the right answer isn't a break. With 96 tasks, a level that wrongly pays 5% of the time has a 5-in-100-million chance of reaching the 20% threshold.
 
 After a confirmed break:
 
 - the package stops earning, and its share is **burned** for 14 days instead of going to other Smiths;
+- only the first claim is paid, by commit order;
 - the Breaker receives at most half of what the package would have earned;
 - the Smith may submit a patch. It has to withstand the original attack, keeps the original's age, and scores 30% less.
 
 ## Weights
 
-Weights are absolute shares of each pool. Anything unassigned goes to the subnet owner's UID, which the chain burns. With no active breaks, the whole Breaker pool is burned. Validators set both rows once per tempo with commit-reveal.
+Weights are absolute shares of each pool. Anything unassigned goes to the subnet owner's UID, which the chain burns by default. With no active breaks, the whole Breaker pool is burned. Validators renew both rows about every 100 blocks, with commit-reveal. A step starts no new test after 10 minutes, so a long queue can't hold the weights up.
 
 ## Checking a validator
 
@@ -81,6 +82,8 @@ Validators publish their config, packages, reports, claims, model transcripts an
 
 ## Not built yet
 
+- A Smith could fake difficulty by mixing easy tasks with ones no model can solve. We have no test for that; it needs real models to calibrate.
+- A few thresholds still live in code rather than in the versioned config, for example those of the novelty test.
 - Packages aren't checked against attacks found after they were committed. A Breaker has to claim those.
 - Known attacks are tried with the Breaker rules (20% of the tasks at some level), not with A1's stricter 2% limit, because that limit would reject packages whose task a known program simply solves.
 - There is no schedule for upgrading the model panel. After an upgrade, the audit can't re-run tests made with the old one.

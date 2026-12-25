@@ -52,15 +52,17 @@ environment, not in `fleet.yaml`.
 | `weights rate limited, waiting` | Normal after a restart. |
 | `commit costs more than 0.25 TAO right now` | Many commits in a row made the next one dearer. The price halves every `half_life` blocks and the Smith retries by itself. |
 | Miners earn nothing although weights are set | Is the owner's hotkey setting weights? Its stake counts towards the consensus majority. |
-| EPs stay `pending` | An outage on our side: read the validator's log for `no verdict on`. Docker down, drand unreachable or no answer from the model panel. Nothing is lost. |
+| EPs stay `pending` | For the first 11 minutes that is normal: the test seeds don't exist yet. After that, an outage on our side: read the validator's log for `no verdict on`. Docker down, drand unreachable or no answer from the model panel. Nothing is lost. |
 | EPs rejected with `fetch:` | The package's URL did not answer five times. Check https and the proxy, then have the Smith submit a new version. |
+| EPs rejected with `late_reveal` | The reveal must be on chain 10 minutes after the commit. Submit a new version; the old hash can't be used again. |
+| `items left for the next step` | A queue. Weights are still set. Normal after a flood; if it stays, use a faster machine. |
 | `no heartbeat` in a process's `last_exit` | It hung and was restarted. Repeated: the RPC endpoint is failing, or steps take longer than `max_age_s`. |
 | `belongs to netuid` | A state folder of another subnet. Use a new one. |
 | Audit says `weights:differ` | Do not restart anything. Save the folder and `--json` output, then run the audit again with `--all`. |
 
 ## Stop, update, move
 
-- Stop: `systemctl stop gymforge`, or Ctrl+C. Everything is on disk, nothing is assayed twice.
+- Stop: `systemctl stop gymforge`, or Ctrl+C. Everything is on disk. Only what was being tested at that moment is tested again.
 - Update: stop, `git pull`, `uv pip install -e ".[chain]"`, start. **Never change `assay/config.yaml` on one
   validator alone**: scores depend on it. Bump `config_version` and restart all of them together.
 - Move: copy `public/`, `fleet/` and `fleet.yaml`. The URLs that Smiths have revealed must stay valid.
@@ -71,7 +73,7 @@ environment, not in `fleet.yaml`.
 `scripts/bounty.sh` without arguments lists the commands. A bounty from start to finish:
 
 1. Patron: `scripts/bounty.sh post KEY CONTRACT scheduling 6000 14 0.5` prints the bounty's number and time.
-2. Smith, after winning acceptance: `gymforge bounty sign EP_HASH 0xADDRESS --wallet gf_smith1`
+2. Smith, after winning acceptance: `gymforge bounty sign EP_HASH 0xADDRESS --contract 0x... --bounty N --wallet gf_smith1`
 3. Each attester: `gymforge bounty check EP_HASH 0xADDRESS SIGNATURE --bounty N --skill-tag scheduling
    --min-q 6000 --posted-at TIME --state ... --contract ... --rpc ...` compares the claim with their own
    validator's verdict and prints the vote to send.

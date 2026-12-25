@@ -35,12 +35,12 @@ It has to cover what a package costs the validators.
 
 | Cost to one validator, per package | |
 |---|---|
-| Stages A0, A1 and code comparison | 10–19 s on a laptop |
-| Language models (A2, A3), if it gets that far | At most about $0.50 |
+| Stages A0, A1 and code comparison | 3–75 s of computing for our packages; cut off at 5 minutes |
+| Language models (A2, A3), if it gets that far | About $0.50, or $1.05 if every prompt has the maximum size |
 
-The second line is a **ceiling we calculated, not a bill we paid**: 64 tasks, five models, 400 tokens per prompt, every reply at its full 2,048 tokens, at OpenRouter's list prices on 25 December 2026.
+The second line holds **ceilings we calculated, not bills we paid**: 64 tasks, five models, 400 tokens per prompt for the first figure, every reply at its full 2,048 tokens, at OpenRouter's list prices on 25 December 2026.
 
-At $169 per TAO, 0.01 TAO is about $1.70, which covers three validators at that ceiling. Most junk never reaches the paid stage: in the gauntlet, all 20 junk packages were rejected by A0, A1 or the code comparison.
+At $169 per TAO, 0.01 TAO is about $1.70, which covers three validators at the first figure, but only one at the second. Most junk never reaches the paid stage: in the gauntlet, all 20 junk packages were rejected by A0, A1 or the code comparison.
 
 ## Breaking your own environment
 
@@ -59,7 +59,7 @@ One case remains: an author who expects someone else to find the hole soon does 
 
 ## Many accounts
 
-Splitting work over several hotkeys gains nothing per package: the score depends on the package, and copies of your own work are rejected. More accounts do raise the limit of three packages per epoch, at the price of one registration each. Three quarters of that registration price is locked as collateral.
+Splitting work over several hotkeys gains nothing per package: the score depends on the package, and plain or disguised copies of your own work are rejected. A real rewrite isn't (see attacker 5 in the [threat model](THREAT_MODEL.md)), so a Smith can be paid twice for one idea. More accounts do raise the limit of three packages per epoch, at the price of one registration each. Three quarters of that price is locked as collateral. Our testnet settings also allow registration by proof of work, so there an attacker can pay with computing instead.
 
 ## Where money could come from
 

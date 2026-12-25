@@ -69,12 +69,13 @@ Smith                          Chain (mechanism 0)                Validator
   | hash(package + hotkey) ----> channel 1  (burn price rises with spam)
   | upload package
   | hash, block, URL ----------> channel 2 ----------------------> fetch, check hash
-  |                              drand round after the commit ---> evaluation seeds
+  |                              drand, 11 min after commit ----> evaluation seeds
   |                                                                A0 to A4 in Docker
   |                              weights <------------------------ normalised score
 ```
 
 - **Copying fails.** The hash includes the Smith's hotkey and goes on chain before the package is public, so an identical package committed later is rejected.
+- **Nobody can peek.** The reveal must be on chain within 10 minutes of the commit. The random seeds for the test only appear after that.
 - **Scores can be recomputed.** Each report records the package hash, drand round, seed ranges and config digest. The same inputs give the same report digest.
 - **Submitted code is treated as hostile.** It passes a static check, then runs in a container with no network, a read-only filesystem, no capabilities and tight limits. `verify` runs in a separate process from `solve`.
 
@@ -93,10 +94,10 @@ A Breaker submits a constant answer, or a program of at most 1 KB, that passes t
 | # | Attacker | Result | Stopped by |
 |---|---|---|---|
 | 1 | Checker that accepts anything | Stopped | A1: it paid 58 kinds of junk reply |
-| 2 | Tasks nobody can solve without a secret | Stopped | A2: strong models never pass |
-| 3 | Reference solver that is often wrong | Stopped | A3: the models agree on another answer |
+| 2 | Tasks nobody can solve without a secret | Stopped, **with the model panel on** | A2: strong models never pass |
+| 3 | Reference solver that is often wrong | Stopped, **with the model panel on** | A3: the models agree on another answer |
 | 4 | Renamed copy of an honest environment | Stopped | A4: same code structure |
-| 5 | Same task, rewritten from scratch | **Not stopped** | Accepted, and earns like an honest environment |
+| 5 | Same task, rewritten from scratch | **Not stopped** | Accepted, and earns 1.4 times the average honest environment |
 | 6 | Flood of 20 junk packages from 20 hotkeys | Stopped | A0, A1 and A4: all 20 rejected |
 | 7 | Author who breaks their own environment | Stopped | Payout cap: 88% less income over 60 days |
 | 8 | Validator that copies weights | Loses 24% | Commit-reveal: with it off, the copier loses nothing |
@@ -136,7 +137,7 @@ gymforge audit https://.../validators/val1 --netuid N --sample 0 # no Docker nee
 
 The audit checks each commitment on chain, each random seed against several drand relays, and each package against its hash. It decides novelty again for every package, settles the weights again, and compares them with the row on chain. It also reports submissions and re-tests that the validator left out. An invented Assay result is caught only if its package is in the random sample, which the validator can't predict.
 
-It can't show that a language model really gave the answers a validator published, or whether a download link worked at the time.
+It can't show that a language model really gave the answers a validator published. Whether a download link worked at the time can only be judged by comparing validators: add `--compare URL` for each of two or more others.
 
 ## Write an environment
 
