@@ -13,6 +13,13 @@ if TYPE_CHECKING:
 
 app = typer.Typer(help="Build, check and audit verifiable RL environments.", no_args_is_help=True)
 
+@app.callback()
+def _start() -> None:
+    from gymforge import dotenv
+
+    dotenv.load()
+
+
 OFFLINE_BEACON = "offline-pseudo (NOT an on-chain seed)"
 OFFLINE_HOTKEY = "offline"
 
