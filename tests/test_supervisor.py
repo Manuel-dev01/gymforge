@@ -131,9 +131,10 @@ def test_metrics_survive_an_outage_and_a_torn_line(tmp_path):
     assert load(out) == [{"block": 1}, {"block": 3}]
 
 
-def test_the_example_fleet_is_valid_and_every_smith_has_work(request, tmp_path):
+@pytest.mark.parametrize("file", ["fleet.example.yaml", "fleet.laptop.yaml"])
+def test_the_example_fleet_is_valid_and_every_smith_has_work(request, tmp_path, file):
     root = request.config.rootpath
-    fleet = s.load_fleet(root / "deploy" / "fleet.example.yaml")
+    fleet = s.load_fleet(root / "deploy" / file)
     names = [p.name for p in fleet]
     assert sum(n.startswith("validator") for n in names) == 3 and sum(n.startswith("smith") for n in names) == 10
     sys.path.insert(0, str(root / "scripts"))
@@ -147,14 +148,15 @@ def test_the_example_fleet_is_valid_and_every_smith_has_work(request, tmp_path):
             assert (tmp_path / folder).is_dir() and p.command[p.command.index("--wallet") + 1] == f"gf_{folder}"
 
 
-def test_every_example_command_parses(request):
+@pytest.mark.parametrize("file", ["fleet.example.yaml", "fleet.laptop.yaml"])
+def test_every_example_command_parses(request, file):
     """Options in the fleet file must exist, or the fleet dies on testnet at three in the morning."""
     import typer
 
     from gymforge.cli import app
 
     cli = typer.main.get_command(app)
-    for p in s.load_fleet(request.config.rootpath / "deploy" / "fleet.example.yaml"):
+    for p in s.load_fleet(request.config.rootpath / "deploy" / file):
         if p.command[1:3] == ["-m", "gymforge.cli"]:
             command = cli.commands[p.command[3]]
             args = [a if not a.startswith("fleet/") else "envs" for a in p.command[4:]]

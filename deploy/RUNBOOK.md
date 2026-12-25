@@ -6,7 +6,8 @@ Testnet only. The code refuses mainnet, and so should you.
 
 Linux with Docker, Python 3.12, 4 cores, 8 GB of RAM and 40 GB of disk. Three validators assay the
 same packages, each up to three at a time, in containers of at most 512 MB: that is the peak load,
-and it lasts for minutes. A laptop works until it sleeps.
+and it lasts for minutes. A laptop works until it sleeps: use `deploy/fleet.laptop.yaml`, which needs
+no public address and assays one package at a time.
 
 ## First start
 

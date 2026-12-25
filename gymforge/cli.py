@@ -389,6 +389,7 @@ def validator(
     state: Path = typer.Option(Path("validator-state"), help="Reports, records and caches."),
     panel: str = typer.Option("", help="Override panel.mode: none, simulated or http."),
     interval: float = typer.Option(300.0, help="Seconds between steps."),
+    parallel: int = typer.Option(3, min=1, help="Packages assayed at the same time, up to 512 MB each."),
     once: bool = typer.Option(False, "--once", help="Run a single step and exit."),
 ) -> None:
     """Assay submissions, judge breaks and set weights on both mechanisms."""
@@ -405,7 +406,7 @@ def validator(
 
     async def go(chain) -> None:
         node = Validator(chain, open_wallet(wallet, hotkey), get_runner(), state, cfg=cfg, fetch=_fetcher(network),
-                         weights_every=100)
+                         weights_every=100, concurrency=parallel)
         await (node.step() if once else node.run(interval))
 
     try:
