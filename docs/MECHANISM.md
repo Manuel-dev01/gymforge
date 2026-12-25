@@ -29,7 +29,7 @@ The two groups are paid from separate pools, so finding holes stays worthwhile h
 
 The attacks tried in A4 are the latest 64 different ones, constants and programs, whose claims were committed before the package. Each is judged like a new claim against the package, by the rules under [Breaking](#breaking). A program that happens to solve the package's task therefore doesn't count against it. If such a claim is revealed or confirmed late, packages committed after it are checked again, and one already accepted can still be rejected. The report lists every attack tried.
 
-A2 and A3 need a panel of language models and are off by default. **They have only been tested on simulated models so far.** A report always says which stages ran.
+A2 and A3 need a panel of language models and are off by default. **They have only been tested on simulated models so far**; a [first trial](PANEL_TRIAL.md) checked six environments on two real ones. A report always says which stages ran.
 
 ## Score
 

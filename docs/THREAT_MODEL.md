@@ -55,7 +55,7 @@ The subnet owner's hotkey must also validate. It gathers stake from the owner's 
 ## Known gaps
 
 1. **Rewritten copies (attacker 5).** Text and code comparison can't tell a rewrite from an original on the same subject. A language model can write one in minutes, so don't count on the effort. It does have to pass every other test, and it shares one pool with the original.
-2. **Real language models.** A2 and A3 haven't been tried with any. Until the panel is on, attacks 2 and 3 get through.
+2. **Real language models.** A2 and A3 haven't been tried with any. A [first trial](PANEL_TRIAL.md) found one of six environments too easy, and the panel's reply limit too short for thinking models. Until the panel is on, attacks 2 and 3 get through.
 3. **Faked difficulty.** A mix of easy and unsolvable tasks looks like a well-pitched level.
 4. **Collusion.** If validators holding most of the stake agree to cheat, they control the weights, as on any subnet. The audit makes that visible; it doesn't prevent it.
 5. **Bounties.** A majority of the attesters can award an open bounty to anyone, themselves included. A patron has to trust them. Skill tags are the Smith's own claim, so attesters should read the package before they vote.

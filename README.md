@@ -112,6 +112,7 @@ What this does and doesn't show: the sandbox, the Assay and the random beacon ar
 - [Threat model](docs/THREAT_MODEL.md): each attack, its defence, and the evidence
 - [Economics](docs/ECONOMICS.md): prices, break-even points, and possible revenue
 - [Architecture](docs/ARCHITECTURE.md): parts and data flow
+- [First check on real models](docs/PANEL_TRIAL.md): how two DeepSeek models did on six environments
 
 ## Run a neuron
 

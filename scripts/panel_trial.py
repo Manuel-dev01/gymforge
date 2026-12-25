@@ -13,6 +13,7 @@ Answers are cached under --out, so a second run costs nothing.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import sys
@@ -32,7 +33,7 @@ from gymforge.panel.client import HttpPanel, ModelSpec, PanelConfig, PanelUnavai
 from gymforge.sandbox.runner import get_runner  # noqa: E402
 
 DEEPSEEK = {"base_url": "https://api.deepseek.com", "api_key_env": "DEEPSEEK_API_KEY"}
-# Prices at peak hours, from DeepSeek's price list on 2026-12-25; off-peak costs half.
+# Prices at peak hours, from DeepSeek's price list on 2026-12-25.
 MODELS = (
     ModelSpec("deepseek-flash", "weak", **DEEPSEEK, usd_per_mtok_in=0.30, usd_per_mtok_out=1.20,
               params={"thinking": {"type": "disabled"}}),
@@ -51,6 +52,16 @@ class Trial(PanelConfig):
 def trial_config() -> Trial:
     base = load_panel_config()
     return Trial("trial-deepseek-1", base.system_prompt_version, base.system_prompt, base.params, MODELS)
+
+
+def price_factor(now: datetime.datetime) -> float:
+    """DeepSeek charges half outside 01:00-04:00 and 06:00-10:00 UTC on weekdays.
+    Counts as peak from two hours before, so that a run can't slide into it."""
+    peak = any(
+        t.weekday() < 5 and (1 <= t.hour < 4 or 6 <= t.hour < 10)
+        for t in (now + datetime.timedelta(minutes=m) for m in range(0, 121, 10))
+    )
+    return 1.0 if peak else 0.5
 
 
 def ceiling(config: PanelConfig, calls_per_model: int) -> float:
@@ -79,11 +90,13 @@ def main(a: argparse.Namespace, panel: HttpPanel | None = None, runner=None) -> 
         print("Put DEEPSEEK_API_KEY=... into repo/.env first.")
         return 2
     config, names = trial_config(), a.envs.split(",")
+    factor = price_factor(datetime.datetime.now(datetime.timezone.utc))
     packages = [load_dir(ROOT / "envs" / name) for name in names]
     panel, runner = panel or HttpPanel(config, ""), runner or get_runner()
     cfg, cache, out = load_config(), TranscriptCache(a.out / "cache"), {}
     for name, package in zip(names, packages):
-        spent, worst = panel.usage_totals()["cost_usd"], ceiling(config, package.manifest.levels * a.tasks)
+        spent = factor * panel.usage_totals()["cost_usd"]
+        worst = factor * ceiling(config, package.manifest.levels * a.tasks)
         if spent + worst > a.max_usd:
             print(f"stopping before {name}: ${spent:.2f} spent, and it could cost ${worst:.2f} more (--max-usd {a.max_usd:g})")
             break
@@ -99,7 +112,8 @@ def main(a: argparse.Namespace, panel: HttpPanel | None = None, runner=None) -> 
                       "reply": r.text[-300:]} for r in t.records]
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "trial.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
-    print(f"cost: at most ${panel.usage_totals()['cost_usd']:.3f} (peak prices); replies in {a.out / 'trial.json'}")
+    print(f"cost of this run: ${factor * panel.usage_totals()['cost_usd']:.3f} at list price "
+          f"({'peak' if factor == 1 else 'off-peak'}); replies in {a.out / 'trial.json'}")
     return 0
 
 

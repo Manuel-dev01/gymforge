@@ -38,7 +38,7 @@ It has to cover what a package costs the validators.
 | Stages A0, A1 and code comparison | 3–75 s of computing for our packages; cut off at 5 minutes |
 | Language models (A2, A3), if it gets that far | About $0.50, or $1.05 if every prompt has the maximum size |
 
-The second line holds **ceilings we calculated, not bills we paid**: 64 tasks, five models, 400 tokens per prompt for the first figure, every reply at its full 2,048 tokens, at OpenRouter's list prices on 25 December 2026.
+The second line holds **ceilings we calculated, not bills we paid**: 64 tasks, five models, 400 tokens per prompt for the first figure, every reply at its full 2,048 tokens, at OpenRouter's list prices on 25 December 2026. Our [first trial](PANEL_TRIAL.md) suggests that thinking models need a higher limit, which would raise both figures.
 
 At $169 per TAO, 0.01 TAO is about $1.70, which covers three validators at the first figure, but only one at the second. Most junk never reaches the paid stage: in the gauntlet, all 20 junk packages were rejected by A0, A1 or the code comparison.
 

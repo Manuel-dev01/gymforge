@@ -60,6 +60,6 @@ After 10 minutes a step starts nothing new; the rest of the queue waits for the 
 
 - Packages are single-turn text tasks: one prompt, one reply.
 - A validator tests three packages at a time, and judges break claims one by one.
-- The language model panel hasn't run on real models yet, and nothing has run on the public testnet yet.
+- The language model panel hasn't run on real models yet, only a [smaller trial](PANEL_TRIAL.md) has, and nothing has run on the public testnet yet.
 
 To run a fleet, see the [runbook](../deploy/RUNBOOK.md).

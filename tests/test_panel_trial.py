@@ -37,7 +37,7 @@ def test_trial_run(tmp_path, monkeypatch, capsys):
         ("https://api.deepseek.com/chat/completions", "Bearer k", "deepseek-v4-pro", "enabled", 8192),
     }
     text = capsys.readouterr().out
-    assert "deepseek-v4-pro" in text and "cost: at most $" in text and (tmp_path / "trial.json").exists()
+    assert "deepseek-v4-pro" in text and "cost of this run: $" in text and (tmp_path / "trial.json").exists()
 
 
 def test_dotenv(tmp_path, monkeypatch):
@@ -48,3 +48,12 @@ def test_dotenv(tmp_path, monkeypatch):
     dotenv.load(tmp_path / ".env")
     assert [os.environ.get(f"GF_T_{x}") for x in "ABCD"] == ["one", "one", "kept", None]
     dotenv.load(tmp_path / "missing")
+
+
+def test_peak_hours():
+    from datetime import datetime
+
+    assert pt.price_factor(datetime(2026, 12, 25, 22, 40)) == 0.5  # Friday night, then the weekend
+    assert pt.price_factor(datetime(2026, 12, 26, 2)) == 0.5
+    assert pt.price_factor(datetime(2026, 12, 28, 2)) == 1.0
+    assert pt.price_factor(datetime(2026, 12, 27, 23, 30)) == 1.0  # Monday's peak is too close
