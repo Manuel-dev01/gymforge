@@ -30,7 +30,7 @@ case "${1:-}" in
     must btcli tx set-mechanism-count --netuid "$N" --mechanism-count 2 -y
     must btcli call AdminUtils.sudo_set_mechanism_emission_split \
       --args "{\"netuid\": $N, \"maybe_split\": [49151, 16384]}" -y
-    for kv in collateral_lock_share=0.75 collateral_drain_ratio=1 \
+    for kv in collateral_lock_share=0.75 collateral_drain_ratio=1.0 \
       network_pow_registration_allowed=true commit_reveal_weights_enabled=true \
       yuma3_enabled=true liquid_alpha_enabled=true; do
       run btcli hparams set --netuid "$N" --name "${kv%%=*}" --value "${kv#*=}" -y

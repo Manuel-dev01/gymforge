@@ -95,7 +95,7 @@ async def main(miners: list[str], validators: list[str], commit_reveal: bool) ->
         )
         for name, value in [
             ("collateral_lock_share", 0.75),
-            ("collateral_drain_ratio", 1),
+            ("collateral_drain_ratio", 1.0),  # the integer 1 would mean 1 / 2**64
             ("network_pow_registration_allowed", True),
             ("liquid_alpha_enabled", True),
         ]:
