@@ -50,10 +50,17 @@ async def main(a: argparse.Namespace) -> int:
                 return 2
         if not a.go:
             return await plan(chain, a, funds, wallets, owner)
+        # Every miner keeps the release rate it registered with, so a wrong one can't be repaired later.
+        rate = await c.query(bt.storage.SubtensorModule.CollateralDrainRatio, [a.netuid])
+        rate = int(rate["bits"] if isinstance(rate, dict) else rate)
+        if rate != 2**64:
+            say(f"stopping: collateral_drain_ratio is {rate / 2**64:.3g}, not 1.0")
+            return 1
 
         for name, amount in funds.items():
             w = wallets[name]
             if await c.read("uid", hotkey_ss58=w.hotkey.ss58_address, netuid=a.netuid) is not None:
+                await stake(chain, a, name, w, owner)
                 continue
             price = float((await c.subnets.burn(netuid=a.netuid)).tao)
             if price > a.max_price:
@@ -68,8 +75,23 @@ async def main(a: argparse.Namespace) -> int:
             uid = await chain.ensure_registered(w)
             say(f"{name} is uid {uid}, paid {price:.4f} TAO, has "
                 f"{float((await c.balances.get(w.coldkeypub.ss58_address)).tao):.4f} left")
+            await stake(chain, a, name, w, owner)
         say("everybody is registered")
     return 0
+
+
+async def stake(chain, a, name, w, owner) -> None:
+    """From gf_owner on a validator that it hasn't staked on yet. Others get nothing."""
+    if not a.stake or not name.startswith("val"):
+        return
+    hotkey = w.hotkey.ss58_address
+    if (await chain.raw.staking.get(owner.coldkeypub.ss58_address, hotkey, a.netuid)).rao:
+        return
+    # A new pool is tiny: even this little moves its price by more than the default 5%.
+    await chain.execute(bt.AddStake(hotkey_ss58=hotkey, netuid=a.netuid, amount_tao=a.stake, rate_tolerance=0.5),
+                        owner, f"stake on {name}")
+    held = await chain.raw.staking.get(owner.coldkeypub.ss58_address, hotkey, a.netuid)
+    say(f"staked {a.stake} TAO on {name}: {held}")
 
 
 async def plan(chain, a, funds, wallets, owner) -> int:
@@ -95,6 +117,7 @@ if __name__ == "__main__":
     ap.add_argument("--go", action="store_true")
     ap.add_argument("--only", default="")
     ap.add_argument("--miner-tao", type=float, default=0.04, help="for commits: about 3 packages each")
-    ap.add_argument("--validator-tao", type=float, default=0.02, help="for fees; stake is added separately")
+    ap.add_argument("--validator-tao", type=float, default=0.02, help="for its own fees")
+    ap.add_argument("--stake", type=float, default=0.0, help="TAO that gf_owner stakes on each validator, once")
     ap.add_argument("--max-price", type=float, default=0.01)
     raise SystemExit(asyncio.run(main(ap.parse_args())))
