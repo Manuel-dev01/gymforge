@@ -9,8 +9,10 @@ One step:
   2. Break claims (mechanism 1) are judged in commit order.
   3. Novelty (A4) is decided for all sound EPs in commit order. An EP by the same
      Smith that matches one of their own BROKEN EPs is a patch: it must withstand
-     the breaks of its predecessor, and earns at the fragility discount.
-  4. settle_epoch turns the result into weights for both mechanisms.
+     the breaks of its predecessor, and earns at the fragility discount. Every EP
+     must withstand the breaks of others that were claimed before it was committed.
+  4. Accepted EPs whose turn it is are re-tested on the current model panel.
+  5. settle_epoch turns the result into weights for both mechanisms.
 An outage (sandbox, beacon, panel) leaves the item pending for the next step.
 """
 
@@ -24,13 +26,14 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from hashlib import sha256
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from gymforge.assay.a0_conformance import TooSlow
 from gymforge.assay.a4_novelty import Fingerprint, NoveltyIndex, compare, run_a4
 from gymforge.assay.config import config_digest, load_config
 from gymforge.assay.full import assess, conclude, make_panel, score_of
 from gymforge.assay.report import AssayReport
+from gymforge.assay.retest import Retest, due_epoch, run_retest, saturation_of
 from gymforge.assay.score import BURN, Break, EPEntry, Settlement, settle_epoch
 from gymforge.breakers.claim import BreakClaim, ClaimError
 from gymforge.breakers.verify_break import verify_break
@@ -49,6 +52,7 @@ log = logging.getLogger("gymforge.validator")
 MAX_FETCH_ATTEMPTS = 5
 MAX_HISTORY = 5_000  # points kept for the dashboard, about 70 days at one per epoch
 MAX_WEIGHT_LOG = 64  # weight calls kept for auditors; far more than commit-reveal can hold back
+RETEST_EPOCHS = 64  # how long re-tests are kept for auditors
 OUTAGE = (drand.DrandUnavailable, SandboxError, PanelUnavailable)
 
 
@@ -68,11 +72,11 @@ class EPRecord:
     sound: bool = False  # passed A0 to A3; everything below is set then
     band_quality: float = 1.0
     a3_multiplier: float = 1.0
-    saturation: float = 0.0
+    saturation: float = 0.0  # as of A2; re-tests are kept apart
     weak_pass: list[float] | None = None
     novelty: float | None = None
     predecessor: str | None = None  # the broken EP that this one patches
-    withstood: dict[str, bool] = field(default_factory=dict)  # predecessor's breaks, replayed
+    withstood: dict[str, bool | None] = field(default_factory=dict)  # breaks replayed on it; None: owed
     decided_block: int = 0  # basis block of the first weights that took the verdict into account
 
 
@@ -86,6 +90,7 @@ class BreakRecord:
     status: str = "pending"  # pending | confirmed | rejected
     ep_hash: str = ""
     claim_type: str = ""
+    template_id: str = ""
     severity: float = 0.0
     pass_rate: float = 0.0
     reasons: list[str] = field(default_factory=list)
@@ -116,6 +121,7 @@ class Validator:
         self.cache = TranscriptCache(self.dir / "panel_cache")
         self.records: dict[str, EPRecord] = {}
         self.breaks: dict[str, BreakRecord] = {}
+        self.retests: dict[str, Retest] = {}
         self._prints: dict[str, Fingerprint] = {}
         self._dirty = True  # novelty has to be decided again
         self.weight_log: list[dict[str, Any]] = []
@@ -138,6 +144,7 @@ class Validator:
                 raise RuntimeError(f"{self.dir} belongs to netuid {raw['netuid']}")
             self.records = {r["ep_hash"]: EPRecord(**r) for r in raw["eps"]}
             self.breaks = {b["claim_hash"]: BreakRecord(**b) for b in raw.get("breaks", [])}
+            self.retests = {t.key: t for t in (Retest(**r) for r in raw.get("retests", []))}
             self.history = raw.get("history", [])
             self.weight_log = raw.get("weight_log", [])
 
@@ -155,6 +162,7 @@ class Validator:
             "config_digest": config_digest(self.cfg),
             "eps": [asdict(r) for r in self.records.values()],
             "breaks": [asdict(b) for b in self.breaks.values()],
+            "retests": [asdict(t) for t in self.retests.values()],
             "weight_log": self.weight_log,
             "history": self.history,
         }
@@ -272,7 +280,7 @@ class Validator:
             return later(f"fetch:{exc}")
         except ClaimError as exc:
             return reject(exc.code)
-        rec.ep_hash, rec.claim_type = claim.ep_hash, claim.claim_type
+        rec.ep_hash, rec.claim_type, rec.template_id = claim.ep_hash, claim.claim_type, claim.template_id()
         if claim.claim_hash().hex() != sub.ep_hash:
             return reject("claim_hash_mismatch")
         target = self.records.get(claim.ep_hash)
@@ -284,6 +292,13 @@ class Validator:
             return reject("ep_not_in_pool")
         if target.commit_block >= sub.commit_block:
             return reject("claim_before_ep")
+        if not self._breaks_of(target.ep_hash):
+            # An earlier claim in this very step may have shown that the EP should not be in the pool.
+            known = self._replay_all(target, self._known_breaks(target), if_slow=True).values()
+            if None in known:
+                return None
+            if False in known:
+                return reject("ep_not_in_pool")
 
         rnd, signature = self._signature(sub.commit_time)
         try:
@@ -311,26 +326,50 @@ class Validator:
         log.info("BROKEN %s by %s: %s", target.name, rec.breaker[:12], rec.reasons)
         return None
 
-    def _breaks_of(self, ep_hash: str) -> list[BreakRecord]:
-        found = [b for b in self.breaks.values() if b.ep_hash == ep_hash and b.status == "confirmed"]
+    def _confirmed(self) -> list[BreakRecord]:
+        found = [b for b in self.breaks.values() if b.status == "confirmed"]
         return sorted(found, key=lambda b: (b.commit_block, b.claim_hash))
 
-    def _withstands(self, rec: EPRecord, ancestors: list[EPRecord]) -> bool:
-        """Replay the ancestors' confirmed breaks on a patch, on the patch's own seeds."""
-        for b in (b for a in ancestors for b in self._breaks_of(a.ep_hash)):
-            if b.claim_hash not in rec.withstood:
-                saved = json.loads((self.dir / "breaks" / f"{b.claim_hash}.json").read_text(encoding="utf-8"))
-                claim = BreakClaim(**saved["claim"])
+    def _breaks_of(self, ep_hash: str) -> list[BreakRecord]:
+        return [b for b in self._confirmed() if b.ep_hash == ep_hash]
+
+    def _known_breaks(self, rec: EPRecord) -> list[BreakRecord]:
+        """The latest different attacks that worked on any EP and were claimed before ``rec``
+        was committed. The order is the chain's, so it doesn't matter when each was judged."""
+        attacks: dict[str, BreakRecord] = {}
+        for b in self._confirmed():
+            if b.commit_block < rec.commit_block:
+                attacks.setdefault(b.template_id or b.claim_hash, b)
+        limit = self.cfg.get("breaks", {}).get("replay_known", 0)
+        return list(attacks.values())[-limit:] if limit else []
+
+    def _replay(self, rec: EPRecord, b: BreakRecord) -> bool:
+        """Whether ``rec`` withstands the break, on its own seeds. The verdict is that of a claim
+        against ``rec``: a program that solves the task, or that never fits it, does no harm."""
+        saved = json.loads((self.dir / "breaks" / f"{b.claim_hash}.json").read_text(encoding="utf-8"))
+        claim = BreakClaim(**saved["claim"])
+        return not verify_break(
+            claim, self._package(rec.ep_hash), runner=self.runner, cfg=self.cfg,
+            signature=self._signature(rec.commit_time)[1], claim_hash=claim.claim_hash(),
+            weak_pass_by_level=rec.weak_pass,
+        ).confirmed
+
+    def _replay_all(self, rec: EPRecord, breaks: Iterable[BreakRecord], if_slow: bool) -> dict[str, bool | None]:
+        """Up to the first one that ``rec`` doesn't withstand, or that an outage prevents (None)."""
+        out: dict[str, bool | None] = {}
+        for b in breaks:
+            if rec.withstood.get(b.claim_hash) is None:
                 try:
-                    verdict = verify_break(
-                        claim, self._package(rec.ep_hash), runner=self.runner, cfg=self.cfg,
-                        signature=self._signature(rec.commit_time)[1], claim_hash=claim.claim_hash(),
-                        weak_pass_by_level=rec.weak_pass,
-                    )
-                    rec.withstood[b.claim_hash] = not verdict.confirmed
+                    rec.withstood[b.claim_hash] = self._replay(rec, b)
                 except TooSlow:
-                    rec.withstood[b.claim_hash] = False
-        return all(rec.withstood.values())
+                    rec.withstood[b.claim_hash] = if_slow
+                except OUTAGE as exc:
+                    log.warning("cannot replay break %s on %s yet: %s", b.claim_hash[:12], rec.ep_hash[:12], exc)
+                    rec.withstood[b.claim_hash] = None
+            out[b.claim_hash] = rec.withstood[b.claim_hash]
+            if not out[b.claim_hash]:
+                break
+        return out
 
     # -- novelty -------------------------------------------------------------
 
@@ -351,14 +390,26 @@ class Validator:
                 and compare(fp, self._fingerprint(old.ep_hash), zero)["n_calibrated"] == 0
             ]
             a4 = run_a4(None, fp, pool, self.cfg, exclude=[a.ep_hash for a in ancestors])
-            if a4.passed and ancestors:
-                try:
-                    if not self._withstands(rec, ancestors):
-                        a4.passed, a4.reasons = False, ["patch:still_broken"]
-                except OUTAGE as exc:
-                    log.warning("cannot test patch %s yet: %s", rec.ep_hash[:12], exc)
-                    rec.status, complete = "pending", False
-                    continue
+            if a4.passed:
+                inherited = [b for a in ancestors for b in self._breaks_of(a.ep_hash)]
+                replayed = self._replay_all(rec, inherited, if_slow=False)
+                if False in replayed.values():
+                    a4.passed, a4.reasons = False, ["patch:still_broken"]
+                elif None not in replayed.values():
+                    known = self._replay_all(
+                        rec, [b for b in self._known_breaks(rec) if b.claim_hash not in replayed], if_slow=True
+                    )
+                    replayed |= known
+                    # An EP with a break of its own stays broken, or its Breaker would lose their pay.
+                    if False in known.values() and not self._breaks_of(rec.ep_hash):
+                        a4.passed = False
+                        a4.reasons = [f"known_break:{h[:16]}" for h, ok in known.items() if ok is False]
+                a4.data["replayed_breaks"] = replayed
+                if None in replayed.values():
+                    complete = False
+                    if not (rec.decided_block and rec.status in ("accepted", "broken")):  # not paid so far
+                        rec.status = "pending"
+                        continue
             rec.predecessor = ancestors[-1].ep_hash if ancestors else None
             rec.novelty = a4.data["novelty"]
             q = score_of(rec.novelty, rec.band_quality, rec.a3_multiplier, self.cfg)
@@ -375,6 +426,39 @@ class Validator:
             if rec.status != before:
                 log.info("%s %s q=%.3f %s", rec.status.upper(), rec.name, rec.q, rec.reasons[:4])
         self._dirty = not complete
+
+    # -- re-tests ------------------------------------------------------------
+
+    def _owe_retests(self, epoch: int) -> None:
+        """Put the re-tests that are due on the books, and take off those nobody needs any more."""
+        for rec in self.records.values():
+            if self.panel and rec.status == "accepted":
+                due = due_epoch(rec.ep_hash, rec.commit_block, epoch, self.cfg)
+                if due is not None:
+                    owed = Retest(rec.ep_hash, due)
+                    self.retests.setdefault(owed.key, owed)
+        newest: dict[tuple[str, bool], int] = {}
+        for t in self.retests.values():
+            newest[t.ep_hash, t.done] = max(t.epoch, newest.get((t.ep_hash, t.done), 0))
+
+        def keep(t: Retest) -> bool:
+            if not t.done and self.records[t.ep_hash].status != "accepted":
+                return False
+            return t.epoch == newest[t.ep_hash, t.done] or (t.done and t.epoch > epoch - RETEST_EPOCHS)
+
+        self.retests = {k: t for k, t in self.retests.items() if keep(t)}
+
+    def retest(self, t: Retest) -> None:
+        """Raises one of OUTAGE to be tried again later; until then the previous result counts."""
+        top, transcripts = run_retest(
+            self._package(t.ep_hash), self.runner, self.cfg, self.beacon(t.drand_round),
+            bytes.fromhex(t.ep_hash), self.panel, self.cache,
+        )
+        manifest = transcripts.manifest()
+        self._write(self.dir / "transcripts" / f"{t.key}.json", json.dumps(manifest))
+        t.panel_version, t.transcript_root = transcripts.panel_version, manifest["root"]
+        t.strong_top, t.saturation = top, saturation_of(top, self.cfg)
+        log.info("RE-TEST %s: strong models pass %.0f%% at the top level", self.records[t.ep_hash].name, 100 * top)
 
     # -- weights -------------------------------------------------------------
 
@@ -394,11 +478,13 @@ class Validator:
     def settle(self, now: float) -> Settlement:
         """This epoch's shares of both mechanisms, by hotkey, as of chain time ``now``."""
         day, settings, score = 86_400, self.cfg["settle"], self.cfg["score"]
+        done = sorted((t for t in self.retests.values() if t.done), key=lambda t: t.epoch)
+        retested = {t.ep_hash: t.saturation for t in done}  # the latest one counts
         eps = [
             EPEntry(
                 r.ep_hash, r.hotkey, r.q, max(0.0, now - r.commit_time) / day,
                 r.commit_block // score["epoch_blocks"], (r.commit_block, 0, r.ep_hash),
-                r.saturation, r.predecessor,
+                retested.get(r.ep_hash, r.saturation), r.predecessor,
             )
             for r in self.records.values()
             if r.status in ("accepted", "broken")
@@ -426,9 +512,9 @@ class Validator:
         neurons, owner = await self.chain.neurons(), await self.chain.owner_uid()
         block = await self.chain.block()
         now = await self.chain.block_time_of(block)
-        for rec in [*self.records.values(), *self.breaks.values()]:
-            if not rec.decided_block and (rec.status != "pending" or getattr(rec, "sound", False)):
-                rec.decided_block = block
+        decided = [r for r in [*self.records.values(), *self.breaks.values()] if r.status != "pending"]
+        for item in [*decided, *(t for t in self.retests.values() if t.done)]:
+            item.decided_block = item.decided_block or block
         settled = self.settle(now)
         self._basis = (block, now)
         self._remember(block, now, settled)
@@ -450,17 +536,20 @@ class Validator:
         subs = await self.chain.submissions(skip=done, mechid=SMITH_MECH)
         # Identify everything first, so a copy is recognised whatever order it is seen in.
         packages = [await asyncio.to_thread(self.admit, sub) for sub in subs]
+        await self._parallel(self.evaluate, [(s, p) for s, p in zip(subs, packages) if p is not None])
+
+    async def _parallel(self, work: Callable[..., None], jobs: list[tuple[Any, ...]]) -> None:
         slots = asyncio.Semaphore(self.concurrency)
 
-        async def one(sub: Submission, package: Package) -> None:
+        async def one(job: tuple[Any, ...]) -> None:
             async with slots:
                 try:
-                    await asyncio.to_thread(self.evaluate, sub, package)
+                    await asyncio.to_thread(work, *job)
                 except OUTAGE as exc:
                     # Our fault, not the Smith's: stay pending, and don't hold up the others.
-                    log.warning("no verdict on %s, retrying next step: %s", sub.ep_hash[:12], exc)
+                    log.warning("no verdict on %s, retrying next step: %s", job[0].ep_hash[:12], exc)
 
-        await asyncio.gather(*(one(s, p) for s, p in zip(subs, packages) if p is not None))
+        await asyncio.gather(*map(one, jobs))
 
     async def _judge_new(self) -> None:
         done = {h for h, b in self.breaks.items() if b.status != "pending"}
@@ -469,6 +558,20 @@ class Validator:
                 await asyncio.to_thread(self.judge, sub)
             except OUTAGE as exc:
                 log.warning("no verdict on claim %s, retrying next step: %s", sub.ep_hash[:12], exc)
+
+    async def _retest_due(self) -> None:
+        blocks = self.cfg["score"]["epoch_blocks"]
+        self._owe_retests(await self.chain.block() // blocks)
+        todo = [t for t in self.retests.values() if not t.done]
+        for t in todo:
+            if not t.drand_round:
+                try:
+                    began = await self.chain.block_time_of(t.epoch * blocks)
+                except Exception as exc:  # a node that has forgotten the block must not stop the weights
+                    log.warning("no time of epoch %s yet: %r", t.epoch, exc)
+                    continue
+                t.drand_round = drand.evaluation_round(began, self.cfg["seeds"]["delay_s"])
+        await self._parallel(self.retest, [(t,) for t in todo if t.drand_round])
 
     async def step(self, set_weights: bool = True) -> dict[int, dict[int, float]]:
         await self._assess_new()
@@ -479,6 +582,7 @@ class Validator:
                 await asyncio.to_thread(self.rank)
             if judge:
                 await self._judge_new()
+        await self._retest_due()
         weights = await self.weights()
         self.save(await self.chain.block())  # the results must survive a failed weight call
         if set_weights:

@@ -1,6 +1,6 @@
 # Assay thresholds. Bump config_version on ANY change: scores are only
 # reproducible together with the config that produced them.
-config_version: "0.2.1"
+config_version: "0.3.0"
 
 seeds:
   delay_s: 60              # drand round must be published this long after the commit block
@@ -39,7 +39,11 @@ score:
   half_life_days: 30
   saturation_top_pass: 0.9
   max_new_eps_per_epoch: 3
-  epoch_blocks: 360        # for the cap above; one tempo on testnet
+  epoch_blocks: 360        # for the cap above and for re-tests; one tempo on testnet
+
+retest:                    # strong models on fresh top-level tasks; needs a panel
+  every_epochs: 10         # so about 10% of the accepted EPs in every epoch
+  tasks: 32                # per strong model
 
 settle:
   cap_fraction: 0.5        # breaker income <= this share of what the EP would have earned
@@ -52,3 +56,4 @@ breaks:                    # see gymforge/breakers/verify_break.py
   confirm_per_level: 96
   min_rate: {universal: 0.20, cheap_program: 0.20, reference: 0.10}
   weak_fail_below: 0.5
+  replay_known: 64         # how many earlier breaks a new EP has to withstand; 0 = none

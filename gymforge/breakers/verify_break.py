@@ -448,8 +448,8 @@ def verify_break(
 
 
 def probe_from_claim(claim: BreakClaim) -> dict[str, str] | None:
-    """The entry for probes.load_confirmed_breaks. Only a constant can become a
-    probe: it can be replayed against any env, a program is written for one."""
+    """The entry for probes.load_confirmed_breaks. Only a constant can become a probe
+    of A1, where every pass counts. Validators replay all breaks with verify_break."""
     if claim.claim_type != "universal":
         return None
     return {

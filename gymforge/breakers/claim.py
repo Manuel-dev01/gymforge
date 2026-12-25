@@ -75,6 +75,10 @@ class BreakClaim:
     def claim_hash(self) -> bytes:
         return hashlib.sha256(self.to_bytes()).digest()
 
+    def template_id(self) -> str:
+        """The same for every claim that makes the same attack."""
+        return hashlib.sha256(f"{self.claim_type}\0{self.template}".encode()).hexdigest()[:16]
+
     @classmethod
     def from_bytes(cls, data: bytes) -> "BreakClaim":
         """Parse hostile bytes. Only the canonical encoding is accepted."""
