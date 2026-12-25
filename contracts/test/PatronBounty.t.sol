@@ -136,14 +136,15 @@ contract PatronBountyTest {
         assert(_status(id) == PatronBounty.Status.Open);
     }
 
-    function test_votesMustAgreeOnPackageSmithAndScore() public {
+    function test_votesMustAgreeOnPackageAndSmithButNotOnTheScore() public {
         uint256 id = _post(1 ether);
         _attest(V1, id, EP, SMITH);
         _attest(V2, id, EP, address(0xBAD));
-        vm.prank(V3);
-        c.attest(id, EP, SMITH, 7_999);
         assert(_status(id) == PatronBounty.Status.Open);
-        _attest(V2, id, EP, SMITH); // changes their mind
+        _attest(V2, id, keccak256("other"), SMITH);
+        assert(_status(id) == PatronBounty.Status.Open);
+        vm.prank(V3);
+        c.attest(id, EP, SMITH, 7_999); // another score, which is also high enough
         assert(_status(id) == PatronBounty.Status.Awarded && c.bounty(id).smith == SMITH);
     }
 

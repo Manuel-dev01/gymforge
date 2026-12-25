@@ -5,7 +5,7 @@ pragma solidity 0.8.28;
 ///
 /// A patron locks TAO for "an environment with this skill tag and at least this score".
 /// Gymforge validators, who assay every environment anyway, attest which package won.
-/// Once `threshold` of them name the same package, Smith and score, the Smith can be paid.
+/// Once `threshold` of them name the same package and Smith, the Smith can be paid.
 ///
 /// What the parties have to trust:
 ///  - The attesters are fixed at deployment. Fewer than `threshold` of them can do nothing;
@@ -100,6 +100,8 @@ contract PatronBounty {
     }
 
     /// @notice Name the winner of a bounty. An attester may change their vote until it is awarded.
+    /// @param q     The attester's own score. It must reach the minimum, but scores may differ
+    ///              between attesters: novelty depends on what each validator has seen so far.
     /// @param smith Where the Smith wants to be paid; attesters check that the Smith's hotkey signed it.
     function attest(uint256 id, bytes32 epHash, address smith, uint16 q) external {
         if (!isAttester[msg.sender]) revert NotAttester();
@@ -109,7 +111,7 @@ contract PatronBounty {
         if (epHash == 0 || smith == address(0)) revert BadBounty();
         if (hasWon[epHash]) revert AlreadyWon();
 
-        bytes32 vote = keccak256(abi.encode(epHash, smith, q));
+        bytes32 vote = keccak256(abi.encode(epHash, smith));
         bytes32 before = voteOf[id][msg.sender];
         if (before == vote) return;
         if (before != 0) --votes[id][before];

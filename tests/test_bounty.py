@@ -9,6 +9,7 @@ from gymforge.ep.loader import canonical_tar, load_dir
 
 ENV = "envs/interval-scheduling"
 HASH, ADDRESS = "ab" * 32, "0x" + "5A" * 20
+WHERE = {"contract": "0x" + "C0" * 20, "chain_id": 945, "bounty_id": 4}
 
 
 @pytest.fixture
@@ -24,10 +25,10 @@ def state(tmp_path, request):
 def check(state, signer="5Smith", **changes):
     path, rec, tag = state
     options = {"ep_hash": HASH, "address": ADDRESS, "signature": "0x" + "11" * 64, "skill_tag": tag,
-               "min_q": 8000, "posted_at": 1000.0} | changes
+               "min_q": 8000, "posted_at": 1000.0, **WHERE} | changes
 
     def verify(hotkey, message, signature):
-        return hotkey == signer and message == b.payout_message(HASH, ADDRESS)
+        return hotkey == signer and message == b.payout_message(HASH, ADDRESS, **WHERE)
 
     return b.check_award(path, verify=verify, **options)
 
@@ -49,6 +50,10 @@ def test_a_good_claim_becomes_a_vote(state):
     ({"address": "0x" + "5b" * 20}, "signature"),
     ({"address": "0x" + "00" * 20}, "EVM address"),
     ({"signer": "5Thief"}, "signature"),
+    ({"bounty_id": 5}, "signature"),  # signed for another bounty, contract or chain
+    ({"contract": "0x" + "C1" * 20}, "signature"),
+    ({"chain_id": 964}, "signature"),
+    ({"contract": "nowhere"}, "contract"),
 ])
 def test_what_an_attester_refuses(state, changes, reason):
     with pytest.raises(b.BountyError, match=reason):
@@ -72,8 +77,8 @@ def test_scores_round_the_same_way_everywhere():
 def test_a_real_hotkey_signature():
     sp_core = pytest.importorskip("bittensor.sp_core")
     key = sp_core.Keypair.create_from_uri("//Alice")
-    message = b.payout_message(HASH, ADDRESS)
+    message = b.payout_message(HASH, ADDRESS, **WHERE)
     assert b.verify_hotkey(key.ss58_address, message, key.sign(message))
-    assert not b.verify_hotkey(key.ss58_address, b.payout_message(HASH, "0x" + "5b" * 20), key.sign(message))
+    assert not b.verify_hotkey(key.ss58_address, b.payout_message(HASH, "0x" + "5b" * 20, **WHERE), key.sign(message))
 
 
