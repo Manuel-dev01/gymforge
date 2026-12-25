@@ -105,6 +105,13 @@ No honest environment was rejected. Honest miners received 97.3% of the emission
 
 What this does and doesn't show: the sandbox, the Assay and the random beacon are the real ones. The language models are simulated by [solver programs](tests/prompt_solvers.py) that read only the prompt. They aren't told which packages are dishonest, but they aren't language models. Attackers 1 to 7 ran on an in-memory chain.
 
+## Documents
+
+- [Mechanism](docs/MECHANISM.md): what is measured, who is paid, and the formulas
+- [Threat model](docs/THREAT_MODEL.md): each attack, its defence, and the evidence
+- [Economics](docs/ECONOMICS.md): prices, break-even points, and possible revenue
+- [Architecture](docs/ARCHITECTURE.md): parts and data flow
+
 ## Run a neuron
 
 ```bash

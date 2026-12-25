@@ -16,6 +16,8 @@ import bittensor as bt
 from bittensor.keyfiles import Keypair
 
 from gymforge.chain.client import SubtensorChain
+from gymforge.chain.commitments import BREAKER_MECH, HASH_CHANNEL, SMITH_MECH
+from gymforge.chain.pricing import COMMIT_PRICE
 
 SMITH_SHARE = 49151  # 75% of 65535
 TEMPO = 100  # localnet default is 10, which never leaves the admin freeze window
@@ -100,18 +102,13 @@ async def main(miners: list[str], validators: list[str], commit_reveal: bool) ->
             await chain.owner_execute(
                 bt.SetHyperparameter(netuid=netuid, name=name, value=value), owner, f"{name}={value}"
             )
-        for name, value in [
-            ("max_burn", 10),
-            ("min_burn", "0.01"),
-            ("half_life", 360),
-            ("increase_mult", 1.26),
-            ("enabled", True),
-        ]:
-            await chain.owner_execute(
-                bt.SetCommitBurn(netuid=netuid, mechid=0, channel=1, name=name, value=value),
-                owner,
-                f"channel burn {name}={value}",
-            )
+        for mechid in (SMITH_MECH, BREAKER_MECH):
+            for name, value in COMMIT_PRICE.settings():
+                await chain.owner_execute(
+                    bt.SetCommitBurn(netuid=netuid, mechid=mechid, channel=HASH_CHANNEL, name=name, value=value),
+                    owner,
+                    f"mechanism {mechid} commit price {name}={value}",
+                )
         uids = {}
         for name in validators + miners:
             uids[name] = await chain.ensure_registered(wallet(name))

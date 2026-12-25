@@ -36,7 +36,7 @@ def test_shipped_config_is_valid_and_says_it_is_unconfirmed():
     assert sum(m.tier == "strong" for m in cfg.models) >= 2
     assert cfg.params["temperature"] == 0
     for m in cfg.models:
-        assert m.provisional and (m.base_url or m.usd_per_mtok_in is None)
+        assert m.provisional and m.cost({"prompt_tokens": 1, "completion_tokens": 1})  # priced, never run
 
 
 def test_config_needs_two_strong_models():

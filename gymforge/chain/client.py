@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from gymforge.chain import commitments as cm
+from gymforge.chain.pricing import MAX_PRICE
 
 log = logging.getLogger("gymforge.chain")
 
@@ -79,7 +80,7 @@ class CommitTooExpensive(ChainFailure):
 class SubtensorChain:
     """Use as ``async with SubtensorChain("test", netuid) as chain``."""
 
-    def __init__(self, network: str, netuid: int, max_burn_tao: str = "0.25"):
+    def __init__(self, network: str, netuid: int, max_burn_tao: str = f"{MAX_PRICE:g}"):
         if network in ("finney", "main", "mainnet") or "finney" in network:
             raise ChainFailure("Gymforge is testnet/localnet only")
         self.network, self.netuid, self.max_burn_tao = network, netuid, max_burn_tao

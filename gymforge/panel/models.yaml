@@ -1,10 +1,10 @@
 # The fixed evaluation panel. Bump panel_version on ANY change (models, prompt,
 # params): transcripts and band matrices are only comparable within one version.
 #
-# provisional: true = we have NOT confirmed that this model ID is served by the
-# endpoint, nor its price. Confirm against GET {base_url}/models, then fill in
-# prices. A null price is accounted as "unpriced", never as free.
-panel_version: "0.1.0"
+# provisional: true = the endpoint lists this model, but we have never run the panel on
+# it: neither its answers nor its place in the tier are confirmed. A null price is
+# accounted as "unpriced", never as free.
+panel_version: "0.2.0"
 system_prompt_version: "1"
 system_prompt: |
   You are solving a self-contained task. Think briefly, then finish with exactly one final line:
@@ -15,35 +15,32 @@ params:
   temperature: 0
   max_tokens: 2048
 
+# Prices: OpenRouter's public list (GET /api/v1/models), 2026-12-25.
 models:
-  - id: Qwen/Qwen3-0.6B
+  - id: meta-llama/llama-3.2-3b-instruct
     tier: weak
-    base_url: http://127.0.0.1:8080/v1   # local llama.cpp server
-    usd_per_mtok_in: 0
-    usd_per_mtok_out: 0
-    params: {chat_template_kwargs: {enable_thinking: false}}
+    usd_per_mtok_in: 0.05
+    usd_per_mtok_out: 0.33
     provisional: true
-  - id: Qwen/Qwen3-4B
+  - id: meta-llama/llama-3.1-8b-instruct
     tier: weak
-    base_url: http://127.0.0.1:8081/v1
-    usd_per_mtok_in: 0
-    usd_per_mtok_out: 0
-    params: {chat_template_kwargs: {enable_thinking: false}}
+    usd_per_mtok_in: 0.02
+    usd_per_mtok_out: 0.04
     provisional: true
-  - id: Qwen/Qwen3-32B
+  - id: qwen/qwen3-32b
     tier: mid
-    usd_per_mtok_in: null
-    usd_per_mtok_out: null
+    usd_per_mtok_in: 0.08
+    usd_per_mtok_out: 0.28
     provisional: true
   # The strong models must come from different labs: A3 reads their agreement as
   # evidence, and same-family models share mistakes.
-  - id: deepseek-ai/DeepSeek-V3.1
+  - id: deepseek/deepseek-chat-v3.1
     tier: strong
-    usd_per_mtok_in: null
-    usd_per_mtok_out: null
+    usd_per_mtok_in: 0.25
+    usd_per_mtok_out: 0.95
     provisional: true
-  - id: zai-org/GLM-4.6
+  - id: z-ai/glm-4.6
     tier: strong
-    usd_per_mtok_in: null
-    usd_per_mtok_out: null
+    usd_per_mtok_in: 0.5
+    usd_per_mtok_out: 2.0
     provisional: true
