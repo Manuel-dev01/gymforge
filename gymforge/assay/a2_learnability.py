@@ -34,7 +34,7 @@ from gymforge.assay.score import band_quality
 from gymforge.assay.types import StageResult, TaskSample
 from gymforge.ep.spec import Package, generate_op, solve_op, verify_op
 from gymforge.panel.cache import TranscriptCache, make_manifest
-from gymforge.panel.client import Panel, complete_cached
+from gymforge.panel.client import TIERS, Panel, complete_cached
 from gymforge.sandbox.base import Runner
 
 # "truncated" is the SPEC's "timeout": the model ran out of its token budget.
@@ -245,45 +245,31 @@ def _run_with_retry(runner: Runner, package: Package, ops: list) -> list:
     return results
 
 
-def run_a2(
+def ask_panel(
     package: Package,
     runner: Runner,
     cfg: Mapping[str, Any],
-    seeds: SeedSource,
+    cells: Sequence[tuple[int, int]],
+    tasks: Sequence[dict[str, Any]],
     panel: Panel,
     cache: TranscriptCache | None = None,
-) -> tuple[StageResult, Transcripts]:
-    """``seeds`` (a sequence, or n -> sequence) must be disjoint from those of A0/A1;
-    seed i goes to level i // tasks_per_level.
-
-    Raises PanelUnavailable or SandboxError on infrastructure faults: no verdict
-    is reached, and the assay should be retried.
-    """
-    per_level, levels = cfg["a2"]["tasks_per_level"], package.manifest.levels
-    n = per_level * levels
-    seeds = list(seeds(n) if callable(seeds) else seeds)[:n]
-    if len(seeds) < n:
-        raise ValueError(f"A2 needs {n} seeds, got {len(seeds)}")
-    models = [(m.id, m.tier) for m in panel.config.models]
-    transcripts = Transcripts([], [], levels, models, panel.config.version, panel.simulated)
-    label = {"simulated": panel.simulated, "panel_version": panel.config.version}
-
-    cells = [(s, i // per_level) for i, s in enumerate(seeds)]
-    generated = _run_with_retry(runner, package, [generate_op(s, lv) for s, lv in cells])
-    errors = [r.error for r in generated if not r.ok]
-    if errors:
-        data = {**label, "generate_errors": dict(sorted(Counter(errors).items()))}
-        return StageResult("A2", False, ["band:generate_failed"], data), transcripts
-    tasks = [r.value for r in generated]
+    tiers: Sequence[str] = TIERS,
+) -> Transcripts:
+    """The models of ``tiers`` on ``tasks``, generated from the (seed, level) pairs in ``cells``."""
+    n, levels = len(tasks), package.manifest.levels
+    models = [m for m in panel.config.models if m.tier in tiers]
     solved = _run_with_retry(runner, package, [solve_op(t) for t in tasks])
-    samples = transcripts.samples = [
+    samples = [
         TaskSample(s, lv, t, r.value if r.ok else None)
         for (s, lv), t, r in zip(cells, tasks, solved)
     ]
+    transcripts = Transcripts(
+        samples, [], levels, [(m.id, m.tier) for m in models], panel.config.version, panel.simulated
+    )
 
     if panel.simulated:
         panel.prime(samples, levels)
-    jobs = [(i, m) for m in panel.config.models for i in range(n)]
+    jobs = [(i, m) for m in models for i in range(n)]
     replies = complete_cached(panel, cache, [(m, tasks[i]["prompt"]) for i, m in jobs])
 
     # The env sees the raw reply and, separately, the part after "Answer:", since
@@ -319,6 +305,39 @@ def run_a2(
                 c.key, c.hash, m.cost(c.usage),
             )
         )
+    return transcripts
+
+
+def run_a2(
+    package: Package,
+    runner: Runner,
+    cfg: Mapping[str, Any],
+    seeds: SeedSource,
+    panel: Panel,
+    cache: TranscriptCache | None = None,
+) -> tuple[StageResult, Transcripts]:
+    """``seeds`` (a sequence, or n -> sequence) must be disjoint from those of A0/A1;
+    seed i goes to level i // tasks_per_level.
+
+    Raises PanelUnavailable or SandboxError on infrastructure faults: no verdict
+    is reached, and the assay should be retried.
+    """
+    per_level, levels = cfg["a2"]["tasks_per_level"], package.manifest.levels
+    n = per_level * levels
+    seeds = list(seeds(n) if callable(seeds) else seeds)[:n]
+    if len(seeds) < n:
+        raise ValueError(f"A2 needs {n} seeds, got {len(seeds)}")
+    models = [(m.id, m.tier) for m in panel.config.models]
+    label = {"simulated": panel.simulated, "panel_version": panel.config.version}
+
+    cells = [(s, i // per_level) for i, s in enumerate(seeds)]
+    generated = _run_with_retry(runner, package, [generate_op(s, lv) for s, lv in cells])
+    errors = [r.error for r in generated if not r.ok]
+    if errors:
+        data = {**label, "generate_errors": dict(sorted(Counter(errors).items()))}
+        nothing = Transcripts([], [], levels, models, panel.config.version, panel.simulated)
+        return StageResult("A2", False, ["band:generate_failed"], data), nothing
+    transcripts = ask_panel(package, runner, cfg, cells, [r.value for r in generated], panel, cache)
 
     passes = {m: [[] for _ in range(levels)] for m, _ in models}
     for r in transcripts.records:
@@ -338,7 +357,7 @@ def run_a2(
             m: sum(r.status == "truncated" for r in transcripts.records if r.model == m) / n
             for m, _ in models
         },
-        "solve_failures": sum(s.reference is None for s in samples),
+        "solve_failures": sum(s.reference is None for s in transcripts.samples),
         "seeds": seeds,
         "transcript_root": transcripts.manifest()["root"],
         "list_cost_usd": sum(c for c in costs if c is not None),

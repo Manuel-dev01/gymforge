@@ -22,7 +22,8 @@ from gymforge.assay.a3_consensus import run_a3
 from gymforge.assay.a4_novelty import Fingerprint, FingerprintInputs, build_fingerprint
 from gymforge.assay.pipeline import SEED_START, STAGES, AssayContext, assay
 from gymforge.assay.report import ACCEPTED, REJECTED, AssayReport
-from gymforge.assay.score import quality, saturation_from_top_pass
+from gymforge.assay.retest import saturation_of
+from gymforge.assay.score import quality
 from gymforge.assay.types import StageResult
 from gymforge.chain.seeds import derive_seeds
 from gymforge.ep.spec import Package, generate_op
@@ -116,9 +117,7 @@ def panel_measures(report: AssayReport, cfg: Mapping[str, Any]) -> dict[str, Any
     return {
         "band_quality": a2["band_quality"],
         "a3_multiplier": data["A3"]["multiplier"],
-        "saturation": saturation_from_top_pass(
-            a2["strong_band"][-1], cfg["a2"]["max_strong_top"], cfg["score"]["saturation_top_pass"]
-        ),
+        "saturation": saturation_of(a2["strong_band"][-1], cfg),
         "weak_pass": [sum(col) / len(col) for col in zip(*weak)],
     }
 

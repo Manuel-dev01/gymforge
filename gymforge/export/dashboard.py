@@ -83,7 +83,11 @@ def _panel(state: Path, ep: dict[str, Any]) -> dict[str, Any] | None:
 
 def collect(state: Path, code_sim_zero: float = 0.8) -> dict[str, Any]:
     raw = json.loads((state / "validator_state.json").read_text(encoding="utf-8"))
+    retested = {t["ep_hash"]: t["saturation"] for t in sorted(raw.get("retests", []), key=lambda t: t["epoch"])
+                if t["strong_top"] is not None}
     eps = [{k: r[k] for k in EP_FIELDS} for r in raw["eps"]]
+    for ep in eps:
+        ep["saturation"] = retested.get(ep["ep_hash"], ep["saturation"])
     panels = [p for ep in eps if (p := _panel(state, ep))]
     _novelty_map(state, eps, code_sim_zero)
 

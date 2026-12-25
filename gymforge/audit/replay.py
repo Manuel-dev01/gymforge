@@ -10,6 +10,9 @@ instead of with chain events. Nothing published is believed without a check:
   assay         a random sample is run again in the sandbox and must give the same
                 report, digest for digest (--all runs everything)
   novelty       decided again for every EP, in commit order
+  known breaks  which ones each EP had to withstand follows from the commit order
+  re-tests      whose turn it was and the seeds follow from the epoch; results are
+                run again in the sample; none may be missing
   weights       settled again, and compared with the row that is on chain
   omissions     submissions that are on chain but missing from the state
 
@@ -21,6 +24,7 @@ Those come out as notes, not as failures.
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import random
 import re
@@ -35,6 +39,7 @@ from gymforge.assay.a4_novelty import Fingerprint, code_shingles, minhash
 from gymforge.assay.config import config_digest, load_config
 from gymforge.assay.full import PANEL_MODES, panel_measures
 from gymforge.assay.report import AssayReport
+from gymforge.assay.retest import Retest, due_epoch, saturation_of
 from gymforge.breakers.claim import BreakClaim, ClaimError
 from gymforge.chain import seeds as drand
 from gymforge.chain.client import Chain, Submission
@@ -45,7 +50,7 @@ from gymforge.neurons.fetch import FetchError, fetch_package
 from gymforge.neurons.validator import OUTAGE, BreakRecord, EPRecord, Validator
 from gymforge.panel.cache import TranscriptCache, request_key
 from gymforge.panel.client import Completion, MockPanel, load_panel_config
-from gymforge.sandbox.base import Runner
+from gymforge.sandbox.base import Runner, SandboxError
 
 FAIL, WARN, NOTE = "FAIL", "warn", "note"
 WEIGHT_TOLERANCE = 1e-3  # the chain rounds to 16 bits
@@ -86,7 +91,9 @@ class Audit:
         return not any(f.level == FAIL for f in self.findings)
 
     def add(self, level: str, code: str, subject: str = "", detail: str = "") -> None:
-        self.findings.append(Finding(level, code, subject, detail))
+        found = Finding(level, code, subject, detail)
+        if found not in self.findings:  # some steps are repeated for each mechanism
+            self.findings.append(found)
 
     def count(self, what: str, n: int = 1) -> None:
         self.checked[what] = self.checked.get(what, 0) + n
@@ -175,6 +182,7 @@ class Auditor:
         self.out = Audit(sample_seed=secrets.randbits(32) if sample_seed is None else sample_seed)
         self.signatures: dict[int, bytes | None] = {}
         self.names: dict[str, str] = {}
+        self.published: dict[str, EPRecord] = {}
         self._download: Callable[[], bytes] = bytes  # what the replayed validator "fetches" next
 
     def _json(self, name: str) -> Any:
@@ -237,6 +245,7 @@ class Auditor:
         self._download = lambda: self.fetch(rec.url) if saved is None else saved
         package = mine.admit(sub)
         twin = mine.records[rec.ep_hash]
+        twin.decided_block = rec.decided_block
         if rec.reasons and rec.reasons[0].startswith(_AT_THE_TIME):
             if package is not None:
                 self.out.add(WARN, "reject:not_reproduced", name, f"rejected as {rec.reasons[0]}, but it is available now")
@@ -348,7 +357,7 @@ class Auditor:
                 self.out.add(WARN, "break:not_rerun", name, str(exc)[:200])
         verdict, target = published["verdict"], mine.records.get(claim.ep_hash)
         same = (
-            (rec.ep_hash, rec.claim_type) == (claim.ep_hash, claim.claim_type)
+            (rec.ep_hash, rec.claim_type, rec.template_id) == (claim.ep_hash, claim.claim_type, claim.template_id())
             and verdict["confirmed"] == (rec.status == "confirmed")
             and (not verdict["confirmed"] or (verdict["severity"], verdict["pass_rate"]) == (rec.severity, rec.pass_rate))
         )
@@ -360,6 +369,61 @@ class Auditor:
         mine._write(mine.dir / path, json.dumps(published))
         if rec.status == "confirmed" and target is not None:
             target.status = "broken"
+
+    def _replay(self, mine: Validator, replay: Callable[..., bool], rec: EPRecord, b: BreakRecord) -> bool:
+        """Stands in for the validator's own replay, for what can't be taken from the published state."""
+        name, said = self._label(rec.ep_hash), self.published[rec.ep_hash].withstood
+        if b.claim_hash not in said:
+            self.out.add(FAIL, "replay:missing", name, f"nothing says whether it withstands break {b.claim_hash[:12]}")
+        elif said[b.claim_hash] is None:
+            self.out.add(WARN, "replay:late", name, f"break {b.claim_hash[:12]} has not been tried on it yet")
+            rec.status = self.published[rec.ep_hash].status  # accepted before the break, or waiting for this
+            raise SandboxError("the validator has not replayed it either")
+        if self.runner is None or not (mine.dir / "breaks" / f"{b.claim_hash}.json").exists():
+            raise SandboxError("cannot be replayed here")
+        return replay(rec, b)
+
+    # -- re-tests ------------------------------------------------------------
+
+    def _retest(self, mine: Validator, t: Retest, wanted_round: int | None, rerun: bool) -> None:
+        rec, size = mine.records.get(t.ep_hash), mine.cfg["score"]["epoch_blocks"]
+        if rec is None:
+            return  # the EP itself has been reported
+        name = f"{self._label(t.ep_hash)} epoch {t.epoch}"
+        if mine.panel is None or due_epoch(t.ep_hash, rec.commit_block, t.epoch, mine.cfg) != t.epoch:
+            self.out.add(FAIL, "retest:not_due", name, "it was not this EP's turn")
+            return
+        if wanted_round is not None and t.drand_round != wanted_round:
+            self.out.add(FAIL, "retest:drand_round", name, f"{t.drand_round} instead of {wanted_round}")
+        if t.decided_block < t.epoch * size:
+            self.out.add(FAIL, "retest:record", name, f"used in block {t.decided_block}, before its epoch began")
+        if t.saturation != saturation_of(t.strong_top, mine.cfg):
+            self.out.add(FAIL, "retest:record", name, f"a pass rate of {t.strong_top} is not {t.saturation} saturated")
+        if rerun:
+            twin = Retest(t.ep_hash, t.epoch, wanted_round or t.drand_round, decided_block=t.decided_block)
+            try:
+                mine.retest(twin)
+                self.out.count("re-tests re-run")
+                if twin != t:
+                    self.out.add(FAIL, "retest:differs", name,
+                                 f"published {t.strong_top:.3f} at the top level, recomputed {twin.strong_top:.3f}")
+                t = twin
+            except OUTAGE as exc:
+                self.out.add(WARN, "retest:not_rerun", name, str(exc)[:200])
+        mine.retests[t.key] = t
+
+    def _missing_retests(self, mine: Validator, published: dict[str, Retest]) -> None:
+        """The latest turn of every accepted EP must be on the books, done or owed."""
+        epoch = self.out.block // mine.cfg["score"]["epoch_blocks"]
+        for rec in mine.records.values():
+            due = due_epoch(rec.ep_hash, rec.commit_block, epoch, mine.cfg)
+            if not mine.panel or rec.status != "accepted" or due is None or epoch - due <= GRACE_EPOCHS:
+                continue
+            name, owed = f"{self._label(rec.ep_hash)} epoch {due}", published.get(Retest(rec.ep_hash, due).key)
+            if owed is None:
+                self.out.add(FAIL, "retest:missing", name, "it was this EP's turn, and the state doesn't mention it")
+            elif not owed.done:
+                self.out.add(WARN, "retest:late", name, f"still to be done {epoch - due} epochs later")
 
     # -- comparing -----------------------------------------------------------
 
@@ -448,14 +512,15 @@ class Auditor:
 
     def _as_of(self, mine: Validator, block: int, when: float):
         """What the validator owed at ``block``, given the verdicts it had by then."""
-        everything = mine.records, mine.breaks
+        everything = mine.records, mine.breaks, mine.retests
         try:
             mine.records = {h: copy.deepcopy(r) for h, r in everything[0].items() if self.decided[h] <= block}
             mine.breaks = {h: b for h, b in everything[1].items() if self.decided[h] <= block}
+            mine.retests = {k: t for k, t in everything[2].items() if t.decided_block <= block}
             mine.rank()
             return mine.settle(when)
         finally:
-            mine.records, mine.breaks = everything
+            mine.records, mine.breaks, mine.retests = everything
 
     # -- the audit -----------------------------------------------------------
 
@@ -466,6 +531,7 @@ class Auditor:
         try:
             records = [EPRecord(**r) for r in state["eps"]]
             breaks = [BreakRecord(**b) for b in state["breaks"]]
+            retests = {t.key: t for t in (Retest(**r) for r in state.get("retests", []))}
             log, self.out.validator, self.out.block = state["weight_log"], state["validator"], state["block"]
             digest, self.out.netuid = state["config_digest"], state["netuid"]
         except (KeyError, TypeError) as exc:
@@ -473,6 +539,10 @@ class Auditor:
         keys = [r.ep_hash for r in records] + [b.claim_hash for b in breaks]
         if not all(isinstance(k, str) and _HEX64.fullmatch(k) for k in keys) or len(set(keys)) != len(keys):
             raise AuditError("the state holds malformed or repeated hashes")
+        self.published = {r.ep_hash: r for r in records}
+        if not all(t.ep_hash in self.published and isinstance(t.epoch, int)
+                   and (t.strong_top is None or 0 <= t.strong_top <= 1) for t in retests.values()):
+            raise AuditError("the state holds a malformed re-test")
         if self.out.netuid != self.chain.netuid:
             raise AuditError(f"the state belongs to netuid {self.out.netuid}")
         cfg = self._config(digest)
@@ -484,7 +554,9 @@ class Auditor:
 
         # Only what the validator has decided can be checked.
         records = sorted((r for r in records if r.decided_block), key=lambda r: (r.commit_block, r.ep_hash))
-        breaks = sorted((b for b in breaks if b.decided_block), key=lambda b: (b.commit_block, b.claim_hash))
+        # In the order the validator judged them, as a confirmed break can put another EP out of the pool.
+        breaks = sorted((b for b in breaks if b.decided_block),
+                        key=lambda b: (b.decided_block, b.commit_block, b.claim_hash))
         self.decided = {r.ep_hash: r.decided_block for r in records} | {b.claim_hash: b.decided_block for b in breaks}
         subs = {r.ep_hash: await self._on_chain(r.ep_hash, r.hotkey, SMITH_MECH, r.commit_block, r.commit_time)
                 for r in records}
@@ -495,6 +567,15 @@ class Auditor:
         await self._omissions(state, now, epoch)
 
         rounds = {drand.evaluation_round(s.commit_time, cfg["seeds"]["delay_s"]) for s in subs.values() if s}
+        done = sorted((t for t in retests.values() if t.done), key=lambda t: (t.epoch, t.ep_hash))
+        round_of: dict[int, int] = {}  # epoch -> the round its re-tests must have used
+        for number in {t.epoch for t in done}:
+            try:
+                round_of[number] = drand.evaluation_round(
+                    await self.chain.block_time_of(number * epoch), cfg["seeds"]["delay_s"])
+            except Exception as exc:
+                self.out.add(WARN, "retest:unverified", f"epoch {number}", repr(exc)[:200])
+        rounds |= {*round_of.values(), *(t.drand_round for t in done if t.epoch not in round_of)}
 
         def ask(rnd: int) -> bytes | None:
             try:
@@ -510,14 +591,16 @@ class Auditor:
                          self.runner, self.work, cfg=cfg, panel=panel,
                          fetch=lambda _: self._download(), beacon=self._signature)
         mine.cache = PublishedTranscripts(self.work / "panel_cache", self.source)
+        mine._replay = functools.partial(self._replay, mine, mine._replay)
 
         packages = {r.ep_hash: self._identify(mine, r, subs[r.ep_hash]) for r in records}
         todo = [r.ep_hash for r in records if packages[r.ep_hash] and mine._original_of(mine.records[r.ep_hash]) is None]
         judged = [b.claim_hash for b in breaks if self.source.get(f"breaks/{b.claim_hash}.json") is not None]
         pick = random.Random(self.out.sample_seed)
-        chosen = {*todo, *judged} if self.sample is None else {
-            *pick.sample(todo, min(self.sample, len(todo))), *pick.sample(judged, min(self.sample, len(judged)))}
-        self.out.checked |= {"EPs": len(todo), "breaks": len(judged), "assays re-run": 0, "breaks re-run": 0}
+        chosen = {key for group in (todo, judged, [t.key for t in done])
+                  for key in (group if self.sample is None else pick.sample(group, min(self.sample, len(group))))}
+        self.out.checked |= {"EPs": len(todo), "breaks": len(judged), "re-tests": len(done),
+                             "assays re-run": 0, "breaks re-run": 0, "re-tests re-run": 0}
 
         with ThreadPoolExecutor(mine.concurrency) as pool:
             list(pool.map(lambda r: self._assay(mine, r, subs[r.ep_hash], packages[r.ep_hash]),
@@ -533,6 +616,9 @@ class Auditor:
         for rec in records:
             if rec.ep_hash in mine.records:
                 self._compare(mine, rec)
+        for t in done:
+            self._retest(mine, t, round_of.get(t.epoch), t.key in chosen)
+        self._missing_retests(mine, retests)
         await self._weights(mine, log, now)
         return self.out
 
@@ -550,6 +636,7 @@ def render(result: Audit, worst: int = 40) -> str:
         f"{c.get('commitments', 0)} commitments found on chain",
         f"{c.get('verdicts', 0)} verdicts recomputed; {c.get('assays re-run', 0)} of {c.get('EPs', 0)} EPs and "
         f"{c.get('breaks re-run', 0)} of {c.get('breaks', 0)} breaks re-run in the sandbox",
+        f"{c.get('re-tests', 0)} re-tests checked, {c.get('re-tests re-run', 0)} of them re-run",
         f"{c.get('weight rows', 0)} of 2 weight rows on chain match",
     ]
     order = {FAIL: 0, WARN: 1, NOTE: 2}

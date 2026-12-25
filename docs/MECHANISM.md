@@ -25,7 +25,9 @@ The two groups are paid from separate pools, so finding holes stays worthwhile h
 | A1 Soundness | The reference answer passes on at least 99% of 64 tasks, and no kind of junk reply averages more than 2% |
 | A2 Learnability | Pass rates fall as levels rise. Strong models pass at least 25% somewhere, and at most 50% at the top level |
 | A3 Consensus | Strong models from different labs agree on an answer other than the reference in at most 10% of tasks (5–10% costs 70% of the score) |
-| A4 Novelty | It isn't a copy of an earlier package. The earliest commit has priority |
+| A4 Novelty | It isn't a copy of an earlier package (the earliest commit has priority), and attacks that already broke other packages don't break it |
+
+The attacks tried in A4 are the latest 64 different ones, constants and programs, whose claims were committed before the package. Each is judged like a new claim against the package, by the rules under [Breaking](#breaking). A program that happens to solve the package's task therefore doesn't count against it. If such a claim is revealed or confirmed late, packages committed after it are checked again, and one already accepted can still be rejected. The report lists every attack tried.
 
 A2 and A3 need a panel of language models and are off by default. **They have only been tested on simulated models so far.** A report always says which stages ran.
 
@@ -39,7 +41,15 @@ Q = passed × L × sqrt(N) × m
 - `N`, from 0 to 1, is novelty.
 - `m` is 0.3 for a package with 5–10% disputed answers, otherwise 1.
 
-A package's weight is `Q × 0.5^(age / 30 days)`. Old work fades, so a Smith has to keep building. Only the first three packages per hotkey and epoch count, by commit order.
+A package's weight is `Q × 0.5^(age / 30 days) × (1 − saturation)`. Old work fades, so a Smith has to keep building. Only the first three packages per hotkey and epoch count, by commit order.
+
+## Re-testing
+
+Models improve, so a package can become too easy. With a panel, every accepted package is tested again once every 10 epochs. Its turn follows from its hash, so about a tenth of the pool is due in each epoch. The strong models get 32 fresh tasks at the top level, drawn from the drand round after the epoch's first block.
+
+Saturation is 0 while they pass at most 50% of those tasks, and rises to 1 at 90%. From there on the package earns nothing. The latest result counts, so a package comes back if a later re-test finds it hard again. If the models can't be reached, the re-test stays pending and the previous result holds.
+
+Without a panel nothing is re-tested. Like A2 and A3, this has only run on simulated models so far.
 
 ## Breaking
 
@@ -67,10 +77,11 @@ Weights are absolute shares of each pool. Anything unassigned goes to the subnet
 
 ## Checking a validator
 
-Validators publish their config, packages, reports, claims, model transcripts and recent weights. `gymforge audit URL --netuid N` recomputes the verdicts and weights from those files and compares the result with the chain. It re-runs a random sample of packages in the sandbox, which the validator can't predict.
+Validators publish their config, packages, reports, claims, model transcripts and recent weights. `gymforge audit URL --netuid N` recomputes the verdicts and weights from those files and compares the result with the chain. It re-runs a random sample of packages, claims and re-tests in the sandbox, which the validator can't predict. It also reports a known attack that wasn't tried on a package, and a re-test that was wrong, out of turn or left out.
 
 ## Not built yet
 
-- Accepted packages aren't re-tested on newer models, so a package that has become too easy only fades with age.
-- Confirmed breaks aren't added to the junk replies in A1 automatically.
+- Packages aren't checked against attacks found after they were committed. A Breaker has to claim those.
+- Known attacks are tried with the Breaker rules (20% of the tasks at some level), not with A1's stricter 2% limit, because that limit would reject packages whose task a known program simply solves.
+- There is no schedule for upgrading the model panel. After an upgrade, the audit can't re-run tests made with the old one.
 - A patron bounty pays the winner directly. It doesn't raise their emission score.

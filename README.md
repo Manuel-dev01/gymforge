@@ -134,7 +134,7 @@ gymforge audit https://.../validators/val1 --netuid N --all      # everything
 gymforge audit https://.../validators/val1 --netuid N --sample 0 # no Docker needed
 ```
 
-The audit checks each commitment on chain, each random seed against several drand relays, and each package against its hash. It decides novelty again for every package, settles the weights again, and compares them with the row on chain. It also reports submissions that the validator left out. An invented Assay result is caught only if its package is in the random sample, which the validator can't predict.
+The audit checks each commitment on chain, each random seed against several drand relays, and each package against its hash. It decides novelty again for every package, settles the weights again, and compares them with the row on chain. It also reports submissions and re-tests that the validator left out. An invented Assay result is caught only if its package is in the random sample, which the validator can't predict.
 
 It can't show that a language model really gave the answers a validator published, or whether a download link worked at the time.
 
