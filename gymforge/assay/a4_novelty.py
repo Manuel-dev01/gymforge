@@ -4,7 +4,7 @@ SPEC §5 defines N = min(d_behav, d_embed) * (1 - code_sim), with raw cosine
 distances. That doesn't work as written: the A2 gates force every honest band
 matrix into the same shape, so raw d_behav between unrelated honest EPs is close
 to 0 and crushes their N. (Reproduce with tests/test_a4.py.) By default this
-module therefore deviates from the SPEC in three ways:
+module therefore deviates from the SPEC in four ways:
 
     N = d * (1 - code_sim),   0 if code_sim > 0.8
     d = d_embed' * (1 - (1 - d_behav') * (1 - d_embed'))
@@ -16,6 +16,8 @@ module therefore deviates from the SPEC in three ways:
   3. Behaviour can only confirm a similarity that the prompts already show. Two
      unrelated EPs may share a difficulty curve (d_embed' = 1 gives d = 1), and a
      copy can't buy novelty by re-tuning its levels (d <= d_embed').
+  4. d_embed' is also capped by the share of the earlier EP's fixed wording that the
+     new prompts don't contain. Cosine distance alone can be bought with padding.
 
 Config key a4.distance: "calibrated" (default) or "spec". Both values of N are
 always reported. An EP's score is its smallest N over all earlier EPs.
@@ -50,6 +52,11 @@ EMBED_SAME, EMBED_UNRELATED = 0.30, 0.65
 # From simulated bands (8 tasks per level): re-samples of one task have median z 0.73
 # and 95th percentile 0.97; unrelated EPs have median 1.02.
 BEHAV_SAME_Z, BEHAV_DISTINCT_Z = 0.75, 1.25
+# Share of the earlier EP's fixed wording that is missing from the new one. Among the
+# seed EPs it is never below 0.44, for a padded copy it is 0.
+WORDING_SAME, WORDING_UNRELATED = 0.20, 0.40
+#: With fewer words, a package of common words could make later honest ones look copied.
+MIN_TEMPLATE_WORDS = 9
 #: Below this many shingles, containment is too easily reached by chance.
 MIN_CONTAINMENT_SHINGLES = 60
 _PRIME = (1 << 61) - 1
@@ -236,6 +243,20 @@ def _stem(word: str) -> str:
     return word
 
 
+def _content(text: str) -> list[str]:
+    words = re.findall(r"[^\W\d_]+", text.casefold())
+    return [_stem(w) for w in words if len(w) > 2 and w not in _STOP and w not in _BOILERPLATE]
+
+
+def template_words(prompts: Sequence[str]) -> tuple[int, ...]:
+    """Hashes of the content words that at least half of the prompts contain."""
+    share: dict[str, int] = {}
+    for prompt in prompts:
+        for word in set(_content(prompt)):
+            share[word] = share.get(word, 0) + 1
+    return tuple(sorted(_h64(w) for w, n in share.items() if 2 * n >= len(prompts)))
+
+
 class HashedNgramEmbedder:
     """NOT a neural embedding: hashed presence of content words and word pairs.
 
@@ -253,9 +274,8 @@ class HashedNgramEmbedder:
         return [self._one(t) for t in texts]
 
     def _one(self, text: str) -> list[float]:
-        words = re.findall(r"[^\W\d_]+", text.casefold())
-        content = [_stem(w) for w in words if len(w) > 2 and w not in _STOP and w not in _BOILERPLATE]
-        content = content or words or text.split()  # never empty for a real prompt
+        # never empty for a real prompt
+        content = _content(text) or re.findall(r"[^\W\d_]+", text.casefold()) or text.split()
         vec = [0.0] * self.dim
         weights = {"w:" + w: 1.0 for w in content}
         weights.update({f"p:{a} {b}": 0.5 for a, b in zip(content, content[1:])})
@@ -336,6 +356,7 @@ class Fingerprint:
     tasks_per_level: int
     panel_version: str
     simulated: bool
+    template: tuple[int, ...] = ()
 
     def precedes(self, other: "Fingerprint") -> bool:
         """Commit order. Within a block the extrinsic index decides, or the EP hash
@@ -348,12 +369,12 @@ class Fingerprint:
         return self.ep_hash < other.ep_hash
 
     def to_json(self) -> dict[str, Any]:
-        return {**asdict(self), "minhash": list(self.minhash),
+        return {**asdict(self), "minhash": list(self.minhash), "template": list(self.template),
                 "centroid": {str(k): v for k, v in self.centroid.items()}}
 
     @classmethod
     def from_json(cls, raw: Mapping[str, Any]) -> "Fingerprint":
-        return cls(**{**raw, "minhash": tuple(raw["minhash"]),
+        return cls(**{**raw, "minhash": tuple(raw["minhash"]), "template": tuple(raw.get("template", ())),
                       "centroid": {int(k): v for k, v in raw["centroid"].items()}})
 
     @property
@@ -392,6 +413,7 @@ def build_fingerprint(
         tasks_per_level=inputs.tasks_per_level,
         panel_version=inputs.panel_version,
         simulated=inputs.simulated,
+        template=template_words(inputs.prompts),
     )
 
 
@@ -444,6 +466,10 @@ def compare(new: Fingerprint, old: Fingerprint, code_sim_zero: float = 0.8) -> d
         d_embed = raw_embedding_distance(new, old)
 
     e = 1.0 if d_embed is None else _rescale(d_embed, EMBED_SAME, EMBED_UNRELATED)
+    missing = None
+    if new.template and len(old.template) >= MIN_TEMPLATE_WORDS:
+        missing = len(set(old.template) - set(new.template)) / len(old.template)
+        e = min(e, _rescale(missing, WORDING_SAME, WORDING_UNRELATED))
     b = 1.0 if z is None else _rescale(z, BEHAV_SAME_Z, BEHAV_DISTINCT_Z)
     distance = e * (1 - (1 - b) * (1 - e))
     spec = min((d for d in (d_behav, d_embed) if d is not None), default=1.0)
@@ -454,6 +480,7 @@ def compare(new: Fingerprint, old: Fingerprint, code_sim_zero: float = 0.8) -> d
         "d_behav": d_behav,
         "d_embed": d_embed,
         "behav_z": z,
+        "wording_missing": missing,
         "d_behav_calibrated": None if z is None else b,
         "d_embed_calibrated": None if d_embed is None else e,
         "n_calibrated": distance * keep,

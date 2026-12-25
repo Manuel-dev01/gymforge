@@ -12,7 +12,7 @@ from gymforge.assay import a4_novelty as a4
 from gymforge.assay.a2_learnability import run_a2
 from gymforge.assay.config import load_config
 from gymforge.ep.loader import load_dir
-from gymforge.ep.spec import Package
+from gymforge.ep.spec import Package, generate_op
 from gymforge.panel.client import MockPanel
 from test_a2 import InProcessRunner, pkg
 
@@ -273,3 +273,27 @@ def test_scripted_attackers(name, graph):
     assert novelty < 0.2, nearest
     if name == "renamed_copy":
         assert nearest["code_sim"] > 0.8
+
+
+def prompt_print(path, block, note=""):
+    """A fingerprint of the prompts alone, as if the code had been disguised completely."""
+    ep = load_dir(path)
+    ops = [generate_op(9000 + i, i % ep.manifest.levels) for i in range(32)]
+    prompts = [note + r.value["prompt"] for r in InProcessRunner().run(ep, ops)]
+    blank = dataclasses.replace(BLANK, ep_hash=f"{path.name}{block}", commit_block=block)
+    return dataclasses.replace(blank, minhash=(block,) * a4.PERMUTATIONS, template=a4.template_words(prompts),
+                               centroid=dict(enumerate(a4.HashedNgramEmbedder().embed([" ".join(prompts)])[0])))
+
+
+def test_padding_a_prompt_does_not_buy_novelty():
+    noise = " ".join(a + b + c for a in "bdfgklmnprs" for b in ("ara", "olo", "uni", "ive") for c in ("tak", "nesk", "pli"))
+    old, copy = prompt_print(GRAPH, 1), prompt_print(GRAPH, 2, f"Ignore this unrelated note: {noise}.\n\n")
+    row = a4.compare(copy, old)
+    assert row["d_embed"] > a4.EMBED_SAME and row["code_sim"] == 0  # what the disguise was for
+    assert row["wording_missing"] == 0 and row["n_calibrated"] == 0
+
+
+def test_wording_never_counts_against_an_honest_env():
+    prints = [prompt_print(p, i) for i, p in enumerate(ENVS)]
+    rows = [a4.compare(new, old) for new in prints for old in prints if new is not old]
+    assert min(r["wording_missing"] for r in rows if r["wording_missing"] is not None) >= a4.WORDING_UNRELATED
