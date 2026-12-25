@@ -125,6 +125,9 @@ def test_hash_mismatch_and_malformed_tar(net):
         junk = await net.submit("b", net.make("good-two"), tar=b"not a tar")
         val = net.validator()
         assert (await val.step())[0] == {0: 1.0}  # nothing to reward: burn via owner uid
+        assert val.records[swapped].status == "pending"  # maybe only a hiccup of the host
+        for _ in range(v.MAX_FETCH_ATTEMPTS):
+            await val.step()
         assert val.records[swapped].reasons == ["hash_mismatch"]
         assert val.records[junk].reasons[0].startswith("package:")
         assert not net.calls
@@ -265,3 +268,87 @@ def test_a_restarted_smith_does_not_pay_twice(net, tmp_path, monkeypatch):
         return len(net.chain._history[("mock-a", 0, 1)])
 
     assert [run(), run(), run()] == [1, 2, 2]
+
+
+def test_a_late_reveal_is_worth_nothing(net):
+    """Whoever could wait would look at the tasks first, and reveal only what passes."""
+    async def go():
+        package = net.make("good")
+        h = package_hash(package, "mock-a").hex()
+        block = await net.chain.commit_hash(mock_wallet("a"), h)
+        net.chain._block += 51
+        net.files["https://x/late"] = canonical_tar(package)
+        await net.chain.publish(mock_wallet("a"), Reveal(h, block, "https://x/late"))
+        val = net.validator()
+        assert (await val.step())[0] == {0: 1.0}
+        assert val.records[h].reasons == [v.LATE] and not net.calls
+
+    asyncio.run(go())
+
+
+def test_a_package_may_move_after_the_deadline(net):
+    async def go():
+        package = net.make("good")
+        h = await net.submit("a", package, url="https://x/old")
+        block = net.chain._block - 1
+        net.chain._block += 500
+        net.files["https://x/new"] = net.files.pop("https://x/old")
+        await net.chain.publish(mock_wallet("a"), Reveal(h, block, "https://x/new"))
+        assert (await net.validator().step())[0] == {2: 1.0}
+
+    asyncio.run(go())
+
+
+def test_a_step_that_runs_out_of_time_still_sets_weights(net, monkeypatch):
+    async def go():
+        for who, name in (("a", "one"), ("b", "two"), ("c", "three")):
+            await net.submit(who, net.make(name))
+        clock = [0.0]
+        monkeypatch.setattr(v.time, "monotonic", lambda: clock[0])
+        working = v.assess
+
+        def slow(package, **kw):
+            clock[0] += 400
+            return working(package, **kw)
+
+        monkeypatch.setattr(v, "assess", slow)
+        val = net.validator(step_s=600, concurrency=1)
+        assert (await val.step())[0] == pytest.approx({2: 0.5, 3: 0.5}, abs=1e-4)
+        assert val.backlog == 1 and val.weight_log
+        await val.step()
+        assert val.backlog == 0 and len(net.calls) == 3
+
+    asyncio.run(go())
+
+
+def test_weights_are_not_sent_more_often_than_asked(net):
+    async def go():
+        await net.submit("a", net.make("good"))
+        val = net.validator(weights_every=100)
+        await val.step()
+        await val.step()
+        assert len(val.weight_log) == 2  # one per mechanism
+        net.chain._block += 100
+        await val.step()
+        assert len(val.weight_log) == 4
+
+    asyncio.run(go())
+
+
+def test_a_failed_reveal_is_tried_again(net, monkeypatch, tmp_path):
+    from gymforge.neurons import smith_miner
+
+    monkeypatch.setattr(smith_miner, "RETRY_S", 0)
+    publish, fails = net.chain.publish, [1, 1]
+
+    async def flaky(*args):
+        if fails:
+            fails.pop()
+            raise RuntimeError("rpc")
+        return await publish(*args)
+
+    monkeypatch.setattr(net.chain, "publish", flaky)
+    net.make("good")
+    publisher = smith_miner.DirPublisher(tmp_path / "public", "https://x")
+    asyncio.run(smith_miner.submit(net.chain, mock_wallet("a"), tmp_path / "good-6", publisher))
+    assert len(asyncio.run(net.chain.submissions())) == 1

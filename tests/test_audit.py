@@ -316,3 +316,30 @@ def test_relays_must_agree(monkeypatch):
     with pytest.raises(DrandUnavailable):
         seeds.agreed_signature(1)
     assert OWNER == 0
+
+
+def test_other_validators_expose_an_invented_download_failure(net):
+    for name in ("p1", "p2"):
+        shutil.copytree(net.tmp / "state", net.tmp / name)
+    edit(net, lambda raw: ep(raw, net.ids["good"]).update(status="rejected", q=0.0, novelty=None, reasons=["fetch:http_404"]))
+    assert "reject:not_reproduced" in {f.code for f in check(net).findings}
+    assert "reject:alone" not in failures(check(net, peers=[net.tmp / "p1"]))  # one could be lying
+    assert "reject:alone" in failures(check(net, peers=[net.tmp / "p1", net.tmp / "p2"]))
+
+
+def test_a_late_reveal_must_be_rejected_and_only_a_late_one(net):
+    edit(net, lambda raw: ep(raw, net.ids["good"]).update(status="rejected", q=0.0, novelty=None, reasons=["late_reveal"]))
+    assert "verdict:status" in failures(check(net))
+    edit(net, lambda raw: raw["breaks"][0].update(status="rejected", reasons=["late_reveal"]))
+    assert "break:differs" in failures(check(net))
+
+
+def test_accepting_a_late_reveal(net):
+    revealed = net.chain.revealed_at
+
+    async def late(hotkey, mechid, ep_hash, block, reveal_s):
+        when = await revealed(hotkey, mechid, ep_hash, block, reveal_s)
+        return when + 700 if ep_hash in (net.ids["good"], net.ids["claim"]) else when
+
+    net.chain.revealed_at = late
+    assert {"verdict:status", "break:differs"} <= failures(check(net))

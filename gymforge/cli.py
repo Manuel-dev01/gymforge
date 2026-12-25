@@ -184,6 +184,8 @@ def audit(
     everything: bool = typer.Option(False, "--all", help="Run all of them again."),
     sample_seed: int = typer.Option(None, help="Repeat an earlier audit's sample."),
     allow_config: bool = typer.Option(False, help="Accept an Assay config other than this release's."),
+    compare: list[str] = typer.Option([], help="Another validator's state, to judge rejections of files that "
+                                               "'could not be fetched'. Repeat it; two or more are needed for a verdict."),
     json_out: bool = typer.Option(False, "--json", help="Print the full result as JSON."),
 ) -> None:
     """Recompute a validator's verdicts and weights and compare them with the chain.
@@ -207,6 +209,7 @@ def audit(
                     chain, state, Path(work), runner=get_runner() if sample or everything else None,
                     sample=None if everything else sample, sample_seed=sample_seed,
                     fetch=_fetcher(network), allow_config=allow_config, allow_http=network == "local",
+                    peers=compare,
                 )
 
     try:
@@ -283,18 +286,24 @@ bounty_app = typer.Typer(help="Patron bounties: the part that happens off chain.
 app.add_typer(bounty_app, name="bounty")
 
 
+CHAIN_ID = typer.Option(945, help="EVM chain ID; 945 is Bittensor's testnet.")
+
+
 @bounty_app.command("sign")
 def bounty_sign(
     ep_hash: str = typer.Argument(..., help="Hash of the package, as committed."),
     address: str = typer.Argument(..., help="EVM address to be paid at."),
+    contract: str = typer.Option(..., help="Address of the bounty contract."),
+    bounty: int = typer.Option(..., help="Bounty number."),
+    chain_id: int = CHAIN_ID,
     wallet: str = typer.Option(...), hotkey: str = typer.Option("default"),
 ) -> None:
-    """Smith: prove with the hotkey where the package's bounties should go."""
+    """Smith: prove with the hotkey where this bounty should be paid."""
     from gymforge.bounty import BountyError, payout_message
     from gymforge.chain.client import open_wallet
 
     try:
-        message = payout_message(ep_hash, address)
+        message = payout_message(ep_hash, address, contract, chain_id, bounty)
     except BountyError as exc:
         raise _die(str(exc)) from exc
     typer.echo("0x" + open_wallet(wallet, hotkey).hotkey.sign(message).hex())
@@ -309,16 +318,19 @@ def bounty_check(
     skill_tag: str = typer.Option(...), min_q: int = typer.Option(..., help="In 1/10000."),
     posted_at: float = typer.Option(..., help="Unix time of the block in which the bounty was posted."),
     state: Path = typer.Option(..., exists=True, file_okay=False, help="Your validator's state."),
-    contract: str = typer.Option(...), rpc: str = typer.Option(...),
+    contract: str = typer.Option(...), rpc: str = typer.Option(...), chain_id: int = CHAIN_ID,
     account: str = typer.Option("attester", help="Name of the key in cast's keystore."),
 ) -> None:
     """Attester: check a claim against your own verdict and print the vote to send."""
     from gymforge.bounty import BountyError, attest_command, check_award
 
     try:
-        vote = check_award(state, ep_hash, address, signature, skill_tag, min_q, posted_at)
+        vote = check_award(state, ep_hash, address, signature, skill_tag, min_q, posted_at,
+                           contract=contract, chain_id=chain_id, bounty_id=bounty)
     except BountyError as exc:
         raise _die(f"do not attest: {exc}") from exc
+    typer.echo(f"The skill tag is only the Smith's own claim. Before you vote, check that this is what the patron "
+               f"asked for:\n  {_ascii(vote['name'])}: {_ascii(vote['description'])}\n  {vote['package']}\n", err=True)
     typer.echo(attest_command(contract, bounty, vote, rpc, account))
 
 
@@ -380,7 +392,8 @@ def validator(
     cfg["panel"]["mode"] = panel or cfg["panel"]["mode"]
 
     async def go(chain) -> None:
-        node = Validator(chain, open_wallet(wallet, hotkey), get_runner(), state, cfg=cfg, fetch=_fetcher(network))
+        node = Validator(chain, open_wallet(wallet, hotkey), get_runner(), state, cfg=cfg, fetch=_fetcher(network),
+                         weights_every=100)
         await (node.step() if once else node.run(interval))
 
     try:

@@ -31,7 +31,7 @@ from gymforge.chain.commitments import BREAKER_MECH, SMITH_MECH, Reveal
 from gymforge.ep.loader import load_tar, package_hash
 from gymforge.ep.spec import EPError, Package
 from gymforge.neurons.fetch import FetchError
-from gymforge.neurons.smith_miner import DirPublisher
+from gymforge.neurons.smith_miner import DirPublisher, publish
 from gymforge.sandbox.base import Runner
 
 log = logging.getLogger("gymforge.breaker")
@@ -95,7 +95,7 @@ async def submit_claim(chain: Chain, wallet: Any, claim: BreakClaim, publisher: 
     claim_hash = claim.claim_hash().hex()
     block = await chain.commit_hash(wallet, claim_hash, BREAKER_MECH)
     reveal = Reveal(claim_hash, block, publisher(claim_hash, claim.to_bytes(), ".json"))
-    await chain.publish(wallet, reveal, BREAKER_MECH)
+    await publish(chain, wallet, reveal, BREAKER_MECH)
     log.info("claimed a %s break of %s at block %s", claim.claim_type, claim.ep_hash[:12], block)
     return reveal
 

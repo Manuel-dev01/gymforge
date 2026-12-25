@@ -30,6 +30,7 @@ from gymforge.ep.spec import Package, generate_op
 from gymforge.panel.cache import TranscriptCache
 from gymforge.panel.client import HttpPanel, MockPanel, Panel
 from gymforge.sandbox.base import Runner
+from gymforge.sandbox.metered import metered
 
 PANEL_MODES = ("none", "simulated", "http")
 _PENDING = "pending: novelty not decided yet"
@@ -71,6 +72,7 @@ def assess(
 ) -> Assessment:
     """PanelUnavailable and SandboxError propagate: they are never the EP's fault."""
     seen: list[Transcripts] = []
+    runner = metered(runner, cfg, "package_s")
 
     def a2(ctx: AssayContext) -> StageResult:
         result, transcripts = run_a2(

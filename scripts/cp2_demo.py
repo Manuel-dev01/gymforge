@@ -47,7 +47,7 @@ ATTACKS = {
 BREAKER = "breaker1"
 SMITHS = [*HONEST, *ATTACKS]
 MINERS = [*SMITHS, BREAKER]
-SEED_DELAY_S = 6  # 60 s on testnet; shortened so the demo fits in a clip
+SEED_DELAY_S = 6  # 660 s on testnet; shortened so the demo fits in a clip
 
 BOLD, RED, GREEN, DIM, END = "\033[1m", "\033[31m", "\033[32m", "\033[2m", "\033[0m"
 

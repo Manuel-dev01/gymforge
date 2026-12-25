@@ -68,6 +68,7 @@ from gymforge.chain.seeds import derive_seeds
 from gymforge.ep.loader import package_hash
 from gymforge.ep.spec import Package, generate_op, solve_op, verify_op
 from gymforge.sandbox.base import Runner
+from gymforge.sandbox.metered import metered
 
 #: Overridden by a "breaks" section in the Assay config, if there is one.
 DEFAULTS: dict[str, Any] = {
@@ -363,6 +364,7 @@ def verify_break(
     and ``smith`` the hotkey the EP belongs to; pass them all in a validator.
     """
     params = {**DEFAULTS, **cfg.get("breaks", {})}
+    runner = metered(runner, cfg, "claim_s")
     levels, kind = package.manifest.levels, claim.claim_type
     data: dict[str, Any] = {"claim_type": kind, "answer_mode": package.manifest.answer_mode}
 

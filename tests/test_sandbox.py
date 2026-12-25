@@ -518,3 +518,23 @@ def verify(task, response):
 def test_no_container_is_left_behind(box):
     out = subprocess.run([box.docker, "ps", "-aq", "--filter", f"name=^gymforge-{os.getpid()}-"], capture_output=True, text=True)
     assert out.stdout.strip() == ""
+
+
+def test_a_budget_covers_all_calls_of_a_job():
+    from gymforge.ep.spec import OpResult
+    from gymforge.sandbox.metered import Metered, metered
+
+    class Fake:
+        secure, max_run_s, seen = True, 600.0, []
+
+        def run(self, package, ops):
+            self.seen.append(self.max_run_s)
+            return [OpResult(True, 1, ms=50_000)]
+
+    fake = Fake()
+    runner = metered(fake, {"limits": {"package_s": 120}}, "package_s")
+    for _ in range(4):
+        runner.run(None, [None])
+    assert fake.seen == [120, 70, 20, 1] and fake.max_run_s == 600
+    assert metered(fake, {}, "package_s") is fake
+    assert isinstance(runner, Metered) and metered(runner, {"limits": {"claim_s": 1}}, "claim_s") is runner

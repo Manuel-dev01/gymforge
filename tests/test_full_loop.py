@@ -144,12 +144,13 @@ def test_first_claim_wins_and_bad_claims_are_named(net):
     step(val)
     first, second = net.claim(BRK, leaky, kind, program), net.claim(BRK2, leaky, kind, program)
     weights = step(val)
-    assert [val.breaks[h].status for h in (first, second)] == ["confirmed"] * 2
+    assert [val.breaks[h].status for h in (first, second)] == ["confirmed", "rejected"]
+    assert val.breaks[second].reasons == ["already_broken"]
     assert BRK in weights[1] and BRK2 not in weights[1]
 
     for args, extra, reason in [
         ((honest, "universal", "0"), {}, "pass_rate_too_low"),
-        ((leaky, kind, program), {"as_": BRK2}, "not_the_claimant"),
+        ((honest, kind, program), {"as_": BRK2}, "not_the_claimant"),
     ]:
         h = net.claim(C, *args, **extra)
         step(val)

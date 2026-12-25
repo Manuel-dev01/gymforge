@@ -33,7 +33,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 from gymforge.assay.a4_novelty import Fingerprint, code_shingles, minhash
 from gymforge.assay.config import config_digest, load_config
@@ -47,7 +47,7 @@ from gymforge.chain.commitments import BREAKER_MECH, SMITH_MECH
 from gymforge.ep.loader import load_tar, package_hash
 from gymforge.ep.spec import EPError, Package
 from gymforge.neurons.fetch import FetchError, fetch_package
-from gymforge.neurons.validator import OUTAGE, BreakRecord, EPRecord, Validator
+from gymforge.neurons.validator import LATE, OUTAGE, BreakRecord, EPRecord, Validator
 from gymforge.panel.cache import TranscriptCache, request_key
 from gymforge.panel.client import Completion, MockPanel, load_panel_config
 from gymforge.sandbox.base import Runner, SandboxError
@@ -174,7 +174,7 @@ class Auditor:
         sample: int | None = 5, sample_seed: int | None = None,
         beacon: Callable[[int], bytes] = drand.agreed_signature,
         fetch: Callable[[str], bytes] = fetch_package,
-        allow_config: bool = False, panel: Any = None,
+        allow_config: bool = False, panel: Any = None, peers: Sequence[Published] = (),
     ):
         self.chain, self.source, self.work, self.runner = chain, source, Path(work), runner
         self.sample = 0 if runner is None else sample  # None: everything
@@ -182,6 +182,8 @@ class Auditor:
         self.out = Audit(sample_seed=secrets.randbits(32) if sample_seed is None else sample_seed)
         self.signatures: dict[int, bytes | None] = {}
         self.names: dict[str, str] = {}
+        self.peers = peers
+        self.reveal_s = float("inf")
         self.published: dict[str, EPRecord] = {}
         self._download: Callable[[], bytes] = bytes  # what the replayed validator "fetches" next
 
@@ -220,21 +222,32 @@ class Auditor:
         self.out.config_version, self.out.panel_mode = cfg["config_version"], cfg["panel"]["mode"]
         return cfg
 
-    async def _on_chain(self, key: str, hotkey: str, mechid: int, block: int, claimed_time: float) -> Submission | None:
+    async def _on_chain(self, rec: EPRecord | BreakRecord) -> Submission | None:
         """The commitment behind a published record; None if there is none."""
+        smith = isinstance(rec, EPRecord)
+        key, hotkey, mechid = (rec.ep_hash, rec.hotkey, SMITH_MECH) if smith else (rec.claim_hash, rec.breaker, BREAKER_MECH)
+        block, claimed_time = rec.commit_block, rec.commit_time
         try:
             found = await self.chain.committed(hotkey, mechid, block)
             when = await self.chain.block_time_of(block)
         except Exception as exc:  # a node without that much history
             self.out.add(WARN, "commit:unverified", self._label(key), f"block {block}: {exc!r}"[:200])
-            return Submission(-1, hotkey, key, key, block, claimed_time)
+            return Submission(-1, hotkey, key, key, block, claimed_time, rec.reveal_time)
         if found != key:
             self.out.add(FAIL, "commit:not_on_chain", self._label(key), f"{hotkey} did not commit it in block {block}")
             return None
         if abs(when - claimed_time) > 1e-3:
             self.out.add(FAIL, "commit:wrong_time", self._label(key), f"{claimed_time} instead of {when}")
         self.out.count("commitments")
-        return Submission(-1, hotkey, key, key, block, when)
+        try:
+            revealed = await self.chain.revealed_at(hotkey, mechid, key, block, self.reveal_s)
+            problem = "the chain no longer shows the reveal"
+        except Exception as exc:
+            revealed, problem = None, f"{exc!r}"[:200]
+        if revealed is None:
+            self.out.add(WARN, "reveal:unverified", self._label(key), problem)
+            revealed = rec.reveal_time
+        return Submission(-1, hotkey, key, key, block, when, revealed)
 
     # -- EPs -----------------------------------------------------------------
 
@@ -248,15 +261,32 @@ class Auditor:
         twin.decided_block = rec.decided_block
         if rec.reasons and rec.reasons[0].startswith(_AT_THE_TIME):
             if package is not None:
-                self.out.add(WARN, "reject:not_reproduced", name, f"rejected as {rec.reasons[0]}, but it is available now")
+                self._not_reproduced(rec, "eps", "ep_hash")
             twin.status, twin.reasons, twin.content_id = "rejected", list(rec.reasons), ""
             return None
+        if package is None and twin.reasons == [LATE]:
+            return None  # _compare tells whether the validator says so too
         if package is None:
             paid = rec.sound or rec.status in ("accepted", "broken")
             why = twin.reasons[0] if twin.reasons else "cannot be fetched"
             self.out.add(FAIL if paid else WARN, "package:unavailable", name, why)
             del mine.records[rec.ep_hash]
         return package
+
+    def _not_reproduced(self, rec: EPRecord | BreakRecord, rows: str, key: str) -> None:
+        """A valid submission was turned away because of what its address served at the time.
+        Nobody can check that afterwards, but other validators asked for the same file."""
+        this, others = getattr(rec, key), []
+        for peer in self.peers:
+            row = next((r for r in json.loads(peer.get("validator_state.json") or b"{}").get(rows, []) if r[key] == this), None)
+            if row is not None and row["status"] != "pending":
+                others.append(not (row["reasons"] and row["reasons"][0].startswith(_AT_THE_TIME)))
+        alone = len(others) >= 2 and all(others)
+        self.out.add(
+            FAIL if alone else WARN, "reject:alone" if alone else "reject:not_reproduced", self._label(this),
+            f"rejected as {rec.reasons[0]}, but it is available now"
+            + (f"; {sum(others)} of {len(others)} other validators got it" if others else ""),
+        )
 
     def _adopt(self, mine: Validator, rec: EPRecord, package: Package) -> bool:
         """Take A0 to A3 from the published report, after every check that needs no sandbox."""
@@ -324,6 +354,20 @@ class Auditor:
         name, path = self._label(rec.claim_hash), f"breaks/{rec.claim_hash}.json"
         twin = BreakRecord(**{**asdict(rec), "commit_time": sub.commit_time})
         if rec.reasons and rec.status == "rejected" and rec.reasons[0].startswith(_AT_THE_TIME):
+            mine.breaks[rec.claim_hash] = twin
+            try:
+                if rec.reasons[0] == "unknown_ep":
+                    pass
+                elif BreakClaim.from_bytes(self.fetch(rec.url)).claim_hash().hex() == rec.claim_hash:
+                    self._not_reproduced(rec, "breaks", "claim_hash")
+            except (ClaimError, FetchError):
+                pass
+            return
+        if rec.reasons == [LATE] or mine._late(sub):
+            if (rec.reasons == [LATE]) != mine._late(sub):
+                self.out.add(FAIL, "break:differs", name, f"published {rec.status} {rec.reasons}, but the reveal was "
+                             + ("late" if mine._late(sub) else "in time"))
+            twin.status, twin.reasons = "rejected", [LATE]
             mine.breaks[rec.claim_hash] = twin
             return
         published = self._json(path)
@@ -558,10 +602,9 @@ class Auditor:
         breaks = sorted((b for b in breaks if b.decided_block),
                         key=lambda b: (b.decided_block, b.commit_block, b.claim_hash))
         self.decided = {r.ep_hash: r.decided_block for r in records} | {b.claim_hash: b.decided_block for b in breaks}
-        subs = {r.ep_hash: await self._on_chain(r.ep_hash, r.hotkey, SMITH_MECH, r.commit_block, r.commit_time)
-                for r in records}
-        subs |= {b.claim_hash: await self._on_chain(b.claim_hash, b.breaker, BREAKER_MECH, b.commit_block, b.commit_time)
-                 for b in breaks}
+        self.reveal_s = cfg["seeds"].get("reveal_s", self.reveal_s)
+        subs = {r.ep_hash: await self._on_chain(r) for r in records}
+        subs |= {b.claim_hash: await self._on_chain(b) for b in breaks}
         records = [r for r in records if subs[r.ep_hash]]
         breaks = [b for b in breaks if subs[b.claim_hash]]
         await self._omissions(state, now, epoch)
@@ -623,8 +666,10 @@ class Auditor:
         return self.out
 
 
-async def audit(chain: Chain, where: str | Path, work: Path, *, allow_http: bool = False, **options: Any) -> Audit:
-    return await Auditor(chain, Published(where, allow_http), work, **options).run()
+async def audit(chain: Chain, where: str | Path, work: Path, *, allow_http: bool = False,
+                peers: Sequence[str | Path] = (), **options: Any) -> Audit:
+    others = [Published(p, allow_http) for p in peers]
+    return await Auditor(chain, Published(where, allow_http), work, peers=others, **options).run()
 
 
 def render(result: Audit, worst: int = 40) -> str:

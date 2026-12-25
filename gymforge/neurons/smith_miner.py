@@ -14,10 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from gymforge.chain.client import Chain, ChainFailure
-from gymforge.chain.commitments import Reveal
+from gymforge.chain.commitments import SMITH_MECH, Reveal
 from gymforge.ep.loader import canonical_tar, load_dir, package_hash
 
 log = logging.getLogger("gymforge.smith")
+
+RETRY_S = 24.0  # two blocks
 
 
 @dataclass(frozen=True)
@@ -37,13 +39,26 @@ class DirPublisher:
         return f"{self.base_url.rstrip('/')}/{name}{suffix}"
 
 
+async def publish(chain: Chain, wallet: Any, reveal: Reveal, mechid: int) -> None:
+    """Validators ignore a reveal that comes late, so one hiccup must not cost the commit."""
+    for left in (2, 1, 0):
+        try:
+            await chain.publish(wallet, reveal, mechid)
+            return
+        except Exception as exc:
+            if not left:
+                raise
+            log.warning("reveal failed, trying again: %r", exc)
+            await asyncio.sleep(RETRY_S)
+
+
 async def submit(chain: Chain, wallet: Any, ep_dir: Path, publisher: DirPublisher) -> Reveal:
     package = load_dir(ep_dir)
     ep_hash = package_hash(package, wallet.hotkey.ss58_address).hex()
     block = await chain.commit_hash(wallet, ep_hash)
     log.info("%s committed %s at block %s", package.manifest.name, ep_hash[:12], block)
     reveal = Reveal(ep_hash, block, publisher(ep_hash, canonical_tar(package)))
-    await chain.publish(wallet, reveal)
+    await publish(chain, wallet, reveal, SMITH_MECH)
     log.info("%s revealed at %s", package.manifest.name, reveal.url)
     return reveal
 

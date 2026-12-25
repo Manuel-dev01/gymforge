@@ -13,11 +13,15 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 from gymforge.chain import commitments as cm
 from gymforge.chain.pricing import MAX_PRICE
 
 log = logging.getLogger("gymforge.chain")
+
+REVEAL_S = 600.0  # as in assay/config.yaml, for callers that have no config
+BLOCK_S = 12  # blocks never come faster than this on testnet
 
 
 class ChainFailure(RuntimeError):
@@ -44,6 +48,7 @@ class Submission:
     url: str
     commit_block: int
     commit_time: float  # chain timestamp of commit_block, unix seconds
+    reveal_time: float  # the same for the reveal; see Chain.revealed_at
 
 
 def open_wallet(name: str, hotkey: str = "default") -> Any:
@@ -62,9 +67,12 @@ class Chain(Protocol):
     async def commit_hash(self, wallet: Any, ep_hash: str, mechid: int = 0) -> int: ...
     async def publish(self, wallet: Any, reveal: cm.Reveal, mechid: int = 0) -> int: ...
     async def submissions(
-        self, skip: set[str] = frozenset(), mechid: int = 0
+        self, skip: set[str] = frozenset(), mechid: int = 0, reveal_s: float = REVEAL_S
     ) -> list[Submission]: ...
     async def committed(self, hotkey: str, mechid: int, block: int) -> str | None: ...
+    async def revealed_at(
+        self, hotkey: str, mechid: int, ep_hash: str, commit_block: int, reveal_s: float
+    ) -> float | None: ...
     async def set_weights(self, wallet: Any, mechid: int, weights: dict[int, float]) -> str: ...
     async def weights(self, mechid: int) -> dict[int, dict[int, float]]: ...
 
@@ -77,12 +85,21 @@ class CommitTooExpensive(ChainFailure):
     """Every commit raises the price of the next one; it halves with time. Try again later."""
 
 
+def allowed_network(network: str) -> bool:
+    """An allowlist, so that a new name or address of mainnet can't slip through."""
+    if network in ("test", "local"):
+        return True
+    url = urlsplit(network)
+    return url.scheme in ("ws", "wss") and url.hostname in (
+        "localhost", "127.0.0.1", "::1", "test.finney.opentensor.ai")
+
+
 class SubtensorChain:
     """Use as ``async with SubtensorChain("test", netuid) as chain``."""
 
     def __init__(self, network: str, netuid: int, max_burn_tao: str = f"{MAX_PRICE:g}"):
-        if network in ("finney", "main", "mainnet") or "finney" in network:
-            raise ChainFailure("Gymforge is testnet/localnet only")
+        if not allowed_network(network):
+            raise ChainFailure(f"Gymforge runs on testnet and localnet only, not on {network!r}")
         self.network, self.netuid, self.max_burn_tao = network, netuid, max_burn_tao
         # A private localnet never reorgs in practice; elsewhere wait for finality.
         self._submit = {"wait_for_finalization": network != "local"}
@@ -143,8 +160,34 @@ class SubtensorChain:
             proof = await self._channel(hotkey, cm.HASH_CHANNEL, mechid, block)
         return cm.decode_hash(proof.data) if proof is not None and proof.block == block else None
 
+    async def revealed_at(
+        self, hotkey: str, mechid: int, ep_hash: str, commit_block: int, reveal_s: float
+    ) -> float | None:
+        """When ``ep_hash`` was revealed, or None if the chain doesn't show it.
+
+        The channel only holds the latest reveal. If that one is late, it may merely be
+        a new address for a package that was revealed in time, so look at the state as
+        it was at the deadline too.
+        """
+        deadline = commit_block + int(reveal_s // BLOCK_S)
+        committed, late = await self.block_time_of(commit_block), None
+        for at in (None, deadline):
+            if at is not None and at >= await self.block():
+                break
+            record = await self._channel(hotkey, cm.URL_CHANNEL, mechid, at)
+            try:
+                if record is None or not record.data or cm.decode_reveal(record.data).ep_hash != ep_hash:
+                    continue
+            except cm.PayloadError:
+                continue
+            when = await self.block_time_of(record.block)
+            if when - committed <= reveal_s:
+                return when
+            late = late or when
+        return late
+
     async def submissions(
-        self, skip: set[str] = frozenset(), mechid: int = cm.SMITH_MECH
+        self, skip: set[str] = frozenset(), mechid: int = cm.SMITH_MECH, reveal_s: float = REVEAL_S
     ) -> list[Submission]:
         """Every live reveal whose claimed hash commitment is really on chain."""
         out = []
@@ -162,6 +205,9 @@ class SubtensorChain:
                 ):
                     raise cm.PayloadError("reveal does not match an earlier hash commitment")
                 when = await self.block_time_of(reveal.commit_block)
+                revealed = await self.revealed_at(n.hotkey, mechid, reveal.ep_hash, reveal.commit_block, reveal_s)
+                if revealed is None:
+                    continue  # overwritten while we were reading
             except cm.PayloadError as exc:
                 log.warning("uid %s: ignoring submission: %s", n.uid, exc)
                 continue
@@ -169,7 +215,7 @@ class SubtensorChain:
                 log.warning("uid %s: cannot read submission: %r", n.uid, exc)
                 continue
             out.append(
-                Submission(n.uid, n.hotkey, reveal.ep_hash, reveal.url, reveal.commit_block, when)
+                Submission(n.uid, n.hotkey, reveal.ep_hash, reveal.url, reveal.commit_block, when, revealed)
             )
         return sorted(out, key=lambda s: (s.commit_block, s.ep_hash))
 

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from gymforge.chain import commitments as cm
-from gymforge.chain.client import ChainFailure, NeuronInfo, Submission
+from gymforge.chain.client import REVEAL_S, ChainFailure, NeuronInfo, Submission
 
 
 def mock_wallet(name: str) -> Any:
@@ -72,8 +72,17 @@ class MockChain:
         data = dict(self._history.get((hotkey, mechid, cm.HASH_CHANNEL), [])).get(block)
         return None if data is None else cm.decode_hash(data)
 
+    async def revealed_at(
+        self, hotkey: str, mechid: int, ep_hash: str, commit_block: int, reveal_s: float
+    ) -> float | None:
+        blocks = [
+            at for at, data in self._history.get((hotkey, mechid, cm.URL_CHANNEL), [])
+            if at > commit_block and cm.decode_reveal(data).ep_hash == ep_hash
+        ]
+        return await self.block_time_of(blocks[0]) if blocks else None
+
     async def submissions(
-        self, skip: set[str] = frozenset(), mechid: int = cm.SMITH_MECH
+        self, skip: set[str] = frozenset(), mechid: int = cm.SMITH_MECH, reveal_s: float = REVEAL_S
     ) -> list[Submission]:
         out = []
         for uid, hotkey in enumerate(self._neurons):
@@ -89,8 +98,9 @@ class MockChain:
             ):
                 continue
             when = await self.block_time_of(reveal.commit_block)
+            seen = await self.revealed_at(hotkey, mechid, reveal.ep_hash, reveal.commit_block, reveal_s)
             out.append(
-                Submission(uid, hotkey, reveal.ep_hash, reveal.url, reveal.commit_block, when)
+                Submission(uid, hotkey, reveal.ep_hash, reveal.url, reveal.commit_block, when, seen)
             )
         return sorted(out, key=lambda s: (s.commit_block, s.ep_hash))
 

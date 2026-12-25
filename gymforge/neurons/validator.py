@@ -22,6 +22,7 @@ import asyncio
 import json
 import logging
 import os
+import time
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from hashlib import sha256
@@ -38,7 +39,7 @@ from gymforge.assay.score import BURN, Break, EPEntry, Settlement, settle_epoch
 from gymforge.breakers.claim import BreakClaim, ClaimError
 from gymforge.breakers.verify_break import verify_break
 from gymforge.chain import seeds as drand
-from gymforge.chain.client import Chain, Submission
+from gymforge.chain.client import REVEAL_S, Chain, Submission
 from gymforge.chain.commitments import BREAKER_MECH, SMITH_MECH
 from gymforge.ep.loader import canonical_tar, load_tar, package_hash
 from gymforge.ep.spec import EPError, Package
@@ -50,6 +51,8 @@ from gymforge.sandbox.base import Runner, SandboxError
 log = logging.getLogger("gymforge.validator")
 
 MAX_FETCH_ATTEMPTS = 5
+LATE = "late_reveal"
+STEP_S = 600.0  # start nothing new after this long, so that weights are never far off
 MAX_HISTORY = 5_000  # points kept for the dashboard, about 70 days at one per epoch
 MAX_WEIGHT_LOG = 64  # weight calls kept for auditors; far more than commit-reveal can hold back
 RETEST_EPOCHS = 64  # how long re-tests are kept for auditors
@@ -69,6 +72,7 @@ class EPRecord:
     content_id: str = ""  # package identity regardless of who submitted it
     fetch_attempts: int = 0
     commit_time: float = 0.0
+    reveal_time: float = 0.0
     sound: bool = False  # passed A0 to A3; everything below is set then
     band_quality: float = 1.0
     a3_multiplier: float = 1.0
@@ -95,6 +99,7 @@ class BreakRecord:
     pass_rate: float = 0.0
     reasons: list[str] = field(default_factory=list)
     attempts: int = 0
+    reveal_time: float = 0.0
     decided_block: int = 0
 
 
@@ -110,10 +115,15 @@ class Validator:
         beacon: Callable[[int], bytes] = drand.fetch_signature,
         concurrency: int = 3,
         panel: Any = None,
+        step_s: float = STEP_S,
+        weights_every: int = 0,
     ):
         self.chain, self.wallet, self.runner = chain, wallet, runner
         self.cfg = cfg or load_config()
         self.fetch, self.beacon, self.concurrency = fetch, beacon, concurrency
+        self.step_s, self.weights_every = step_s, weights_every  # seconds; blocks between weight calls
+        self._deadline = float("inf")
+        self.backlog = 0  # items that the last step had no time for
         self.dir = Path(state_dir)
         for name in ("reports", "breaks", "packages", "fingerprints", "transcripts"):
             (self.dir / name).mkdir(parents=True, exist_ok=True)
@@ -179,20 +189,24 @@ class Validator:
         rec = self.records.setdefault(
             sub.ep_hash, EPRecord(sub.ep_hash, sub.hotkey, sub.commit_block, sub.url)
         )
-        rec.url, rec.commit_time = sub.url, sub.commit_time
+        rec.url, rec.commit_time, rec.reveal_time = sub.url, sub.commit_time, sub.reveal_time
+        if self._late(sub):
+            self._reject(rec, LATE)
+            return None
+        if rec.content_id:  # fetched in an earlier step, but not decided then
+            return self._package(sub.ep_hash)
         try:
             package = load_tar(self.fetch(sub.url))
-        except FetchError as exc:
+            if package_hash(package, sub.hotkey).hex() != sub.ep_hash:
+                raise EPError("hash_mismatch")
+        except (FetchError, EPError) as exc:
+            # A wrong file may be a hiccup of the host as well as an unreachable one.
+            code = f"fetch:{exc}" if isinstance(exc, FetchError) else exc.code
+            why = code if code.startswith(("fetch:", "hash_mismatch")) else f"package:{code}"
             rec.fetch_attempts += 1
-            log.info("fetch %s failed (%s/%s): %s", sub.ep_hash[:12], rec.fetch_attempts, MAX_FETCH_ATTEMPTS, exc)
+            log.info("fetch %s failed (%s/%s): %s", sub.ep_hash[:12], rec.fetch_attempts, MAX_FETCH_ATTEMPTS, why)
             if rec.fetch_attempts >= MAX_FETCH_ATTEMPTS:
-                self._reject(rec, f"fetch:{exc}")
-            return None
-        except EPError as exc:
-            self._reject(rec, f"package:{exc.code}")
-            return None
-        if package_hash(package, sub.hotkey).hex() != sub.ep_hash:
-            self._reject(rec, "hash_mismatch")
+                self._reject(rec, why)
             return None
         rec.name = package.manifest.name
         tar = canonical_tar(package)
@@ -200,6 +214,11 @@ class Validator:
         # Rejected ones too: a verdict that nobody can check again is worth little.
         (self.dir / "packages" / f"{sub.ep_hash}.tar").write_bytes(tar)
         return package
+
+    def _late(self, sub: Submission) -> bool:
+        """The seeds become public ``delay_s`` after the commit. Whoever reveals later than
+        ``reveal_s`` could have looked at them, or have waited for somebody else's break."""
+        return sub.reveal_time - sub.commit_time > self.cfg["seeds"].get("reveal_s", float("inf"))
 
     def _original_of(self, rec: EPRecord) -> EPRecord | None:
         """The earliest-committed identical package, if it is not ``rec`` itself."""
@@ -263,7 +282,7 @@ class Validator:
         rec = self.breaks.setdefault(
             sub.ep_hash, BreakRecord(sub.ep_hash, sub.hotkey, sub.commit_block, sub.commit_time, sub.url)
         )
-        rec.url = sub.url
+        rec.url, rec.reveal_time = sub.url, sub.reveal_time
 
         def reject(*reasons: str) -> None:
             rec.status, rec.reasons = "rejected", list(reasons)
@@ -274,15 +293,17 @@ class Validator:
             if rec.attempts >= MAX_FETCH_ATTEMPTS:
                 reject(reason)
 
+        if self._late(sub):
+            return reject(LATE)
         try:
             claim = BreakClaim.from_bytes(self.fetch(sub.url))
         except FetchError as exc:
             return later(f"fetch:{exc}")
         except ClaimError as exc:
-            return reject(exc.code)
+            return later(exc.code)
         rec.ep_hash, rec.claim_type, rec.template_id = claim.ep_hash, claim.claim_type, claim.template_id()
         if claim.claim_hash().hex() != sub.ep_hash:
-            return reject("claim_hash_mismatch")
+            return later("claim_hash_mismatch")
         target = self.records.get(claim.ep_hash)
         if target is None:
             return later("unknown_ep")
@@ -292,6 +313,8 @@ class Validator:
             return reject("ep_not_in_pool")
         if target.commit_block >= sub.commit_block:
             return reject("claim_before_ep")
+        if any((b.commit_block, b.claim_hash) < (sub.commit_block, sub.ep_hash) for b in self._breaks_of(target.ep_hash)):
+            return reject("already_broken")  # only the first claim is paid
         if not self._breaks_of(target.ep_hash):
             # An earlier claim in this very step may have shown that the EP should not be in the pool.
             known = self._replay_all(target, self._known_breaks(target), if_slow=True).values()
@@ -360,6 +383,8 @@ class Validator:
         for b in breaks:
             if rec.withstood.get(b.claim_hash) is None:
                 try:
+                    if time.monotonic() > self._deadline:
+                        raise SandboxError("this step's time is up")
                     rec.withstood[b.claim_hash] = self._replay(rec, b)
                 except TooSlow:
                     rec.withstood[b.claim_hash] = if_slow
@@ -531,9 +556,13 @@ class Validator:
                     row[uid] = row.get(uid, 0.0) + share
         return out
 
+    @property
+    def _reveal_s(self) -> float:
+        return self.cfg["seeds"].get("reveal_s", REVEAL_S)
+
     async def _assess_new(self) -> None:
         done = {h for h, r in self.records.items() if r.sound or r.status != "pending"}
-        subs = await self.chain.submissions(skip=done, mechid=SMITH_MECH)
+        subs = await self.chain.submissions(skip=done, mechid=SMITH_MECH, reveal_s=self._reveal_s)
         # Identify everything first, so a copy is recognised whatever order it is seen in.
         packages = [await asyncio.to_thread(self.admit, sub) for sub in subs]
         await self._parallel(self.evaluate, [(s, p) for s, p in zip(subs, packages) if p is not None])
@@ -543,6 +572,9 @@ class Validator:
 
         async def one(job: tuple[Any, ...]) -> None:
             async with slots:
+                if time.monotonic() > self._deadline:
+                    self.backlog += 1
+                    return
                 try:
                     await asyncio.to_thread(work, *job)
                 except OUTAGE as exc:
@@ -553,7 +585,10 @@ class Validator:
 
     async def _judge_new(self) -> None:
         done = {h for h, b in self.breaks.items() if b.status != "pending"}
-        for sub in await self.chain.submissions(skip=done, mechid=BREAKER_MECH):
+        for sub in await self.chain.submissions(skip=done, mechid=BREAKER_MECH, reveal_s=self._reveal_s):
+            if time.monotonic() > self._deadline:
+                self.backlog += 1
+                continue
             try:
                 await asyncio.to_thread(self.judge, sub)
             except OUTAGE as exc:
@@ -573,7 +608,11 @@ class Validator:
                 t.drand_round = drand.evaluation_round(began, self.cfg["seeds"]["delay_s"])
         await self._parallel(self.retest, [(t,) for t in todo if t.drand_round])
 
+    def _last_set(self, mechid: int) -> int:
+        return max((e["block"] for e in self.weight_log if e["mechid"] == mechid), default=-self.weights_every)
+
     async def step(self, set_weights: bool = True) -> dict[int, dict[int, float]]:
+        self._deadline, self.backlog = time.monotonic() + self.step_s, 0
         await self._assess_new()
         # Novelty first, so that a claim against a copy is not paid; again afterwards,
         # because a break changes who counts as a patch.
@@ -587,7 +626,7 @@ class Validator:
         self.save(await self.chain.block())  # the results must survive a failed weight call
         if set_weights:
             for mechid, row in weights.items():
-                if row:
+                if row and self._basis[0] >= self._last_set(mechid) + self.weights_every:
                     extrinsic = await self.chain.set_weights(self.wallet, mechid, row)
                     block, now = self._basis
                     self.weight_log = [*self.weight_log, {
@@ -603,4 +642,6 @@ class Validator:
                 await self.step()
             except Exception:  # keep validating through RPC hiccups; state is on disk
                 log.exception("validator step failed")
-            await asyncio.sleep(interval_s)
+            if self.backlog:
+                log.info("%s items left for the next step", self.backlog)
+            await asyncio.sleep(1 if self.backlog else interval_s)
