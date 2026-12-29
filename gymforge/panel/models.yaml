@@ -4,7 +4,7 @@
 # provisional: true = the endpoint lists this model, but we have never run the panel on
 # it: neither its answers nor its place in the tier are confirmed. A null price is
 # accounted as "unpriced", never as free.
-panel_version: "0.2.0"
+panel_version: "0.3.0"
 system_prompt_version: "1"
 system_prompt: |
   You are solving a self-contained task. Think briefly, then finish with exactly one final line:
@@ -13,7 +13,7 @@ system_prompt: |
 
 params:
   temperature: 0
-  max_tokens: 2048
+  max_tokens: 8192   # at 2048, 42% of the replies that turned out right would have been cut off (docs/PANEL_FULL.md)
 
 # Prices: OpenRouter's public list (GET /api/v1/models), 2026-12-25.
 models:

@@ -3,8 +3,8 @@
     python scripts/panel_full.py --envs envs/race-order,envs/stack-machine --max-usd 3
 
 Runs A2 (difficulty) and A3 (do strong models dispute our answers?) as a validator would, with
-the models of gymforge/panel/models.yaml. The one difference is --max-tokens: replies may be
-longer than the official limit, and the script reports what the official limit would have cut off.
+the models of gymforge/panel/models.yaml. With --max-tokens above the official limit,
+the script also reports what the official limit would have cut off.
 Needs GF_PANEL_BASE_URL and GF_PANEL_API_KEY in .env. Replies are cached under --out, so running
 it again only pays for what is missing.
 """

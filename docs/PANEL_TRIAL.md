@@ -1,6 +1,6 @@
 # First check on real language models
 
-25 December 2026. Two DeepSeek models answered 96 fresh tasks each, from six of our environments: two tasks at each of eight levels. This is a first look, **not the evaluation panel**: A2 and A3 have still not run on one, because that needs strong models from two labs and small weak ones.
+25 December 2026. Two DeepSeek models answered 96 fresh tasks each, from six of our environments: two tasks at each of eight levels. This is a first look, **not the evaluation panel**: that needs strong models from two labs and small weak ones. It ran four days later: [PANEL_FULL.md](PANEL_FULL.md).
 
 `deepseek-flash` ran without thinking and up to 2,048 tokens per reply. `deepseek-v4-pro` ran with thinking at low effort and up to 8,192. Each cell is the share of tasks passed, from the easiest level to the hardest.
 
@@ -26,7 +26,7 @@ Two tasks per level are few: a cell can only be 0, 50 or 100, so read single cel
 ## What follows
 
 1. Make `race-order` harder. **Done the same night**, see below.
-2. Raise the panel's token limit before it goes live. That costs more: `deepseek-v4-pro` used 4,000 tokens per reply on average, so the cost figures in [ECONOMICS.md](ECONOMICS.md) are too low for thinking models.
+2. Raise the panel's token limit before it goes live. **Done on 29 December**, after [the full panel](PANEL_FULL.md) had run. That costs more: `deepseek-v4-pro` used 4,000 tokens per reply on average, so the cost figures in [ECONOMICS.md](ECONOMICS.md) are too low for thinking models.
 3. Look for environments whose hard levels need insight rather than length.
 
 ## race-order, second version

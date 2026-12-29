@@ -20,8 +20,8 @@ Labs train LLMs with reinforcement learning, and that needs environments: a task
 |---|---|---|
 | A0 Conformance | Is it well-formed, safe and deterministic? | Live in the validator |
 | A1 Soundness | Does the reference answer pass, and do 40+ kinds of junk answer fail? | Live in the validator |
-| A2 Learnability | Does difficulty rise, within reach of real models? | In the validator, off by default: tested on simulated models only |
-| A3 Consensus | Do strong models agree on a different answer from the reference? | In the validator, off by default: tested on simulated models only |
+| A2 Learnability | Does difficulty rise, within reach of real models? | In the validator, off by default. [Tried on five real models](docs/PANEL_FULL.md) |
+| A3 Consensus | Do strong models agree on a different answer from the reference? | In the validator, off by default. [Tried on five real models](docs/PANEL_FULL.md) |
 | A4 Novelty | Is it new, or a copy of an earlier package? | Live in the validator. Known gap: a full paraphrase is not caught |
 | Breakers | Can anyone cheat it? | Live in the validator, paid on mechanism 1 |
 
@@ -112,7 +112,7 @@ What this does and doesn't show: the sandbox, the Assay and the random beacon ar
 - [Threat model](docs/THREAT_MODEL.md): each attack, its defence, and the evidence
 - [Economics](docs/ECONOMICS.md): prices, break-even points, and possible revenue
 - [Architecture](docs/ARCHITECTURE.md): parts and data flow
-- [First check on real models](docs/PANEL_TRIAL.md): how two DeepSeek models did on six environments
+- [The panel on real models](docs/PANEL_FULL.md): five models on three environments. Before that, a [first check](docs/PANEL_TRIAL.md) with two models on six
 
 ## Run a neuron
 

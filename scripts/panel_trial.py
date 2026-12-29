@@ -37,7 +37,7 @@ DEEPSEEK = {"base_url": "https://api.deepseek.com", "api_key_env": "DEEPSEEK_API
 # Prices at peak hours, from DeepSeek's price list on 2026-12-25.
 MODELS = (
     ModelSpec("deepseek-flash", "weak", **DEEPSEEK, usd_per_mtok_in=0.30, usd_per_mtok_out=1.20,
-              params={"thinking": {"type": "disabled"}}),
+              params={"thinking": {"type": "disabled"}, "max_tokens": 2048}),
     ModelSpec("deepseek-v4-pro", "strong", **DEEPSEEK, usd_per_mtok_in=1.32, usd_per_mtok_out=3.96,
               params={"thinking": {"type": "enabled"}, "reasoning_effort": "low", "max_tokens": 8192}),
 )
