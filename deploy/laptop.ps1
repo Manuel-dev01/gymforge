@@ -1,7 +1,7 @@
 # The whole fleet on a Windows laptop: neurons in WSL, the publisher in Windows (where git can push).
 #   powershell -ExecutionPolicy Bypass -File deploy\laptop.ps1 start | stop | status
 # It keeps running when the terminal or editor closes, restarts what exits, and keeps the laptop
-# awake (not when the lid is closed). After a reboot, start Docker Desktop and run "start" again.
+# awake (not when the lid is closed). Three minutes of almost no memory or disk stop it, see logs\laptop.log. After a reboot, start Docker Desktop and run "start" again.
 param([ValidateSet("start", "stop", "status", "run")][string]$Do = "status",
       [string]$Distro = "Ubuntu", [string]$Venv = "~/.venvs/gymforge", [string]$Python = "$HOME\.venvs\gf-win\Scripts\python.exe")
 $repo = Split-Path $PSScriptRoot -Parent
@@ -57,9 +57,17 @@ switch ($Do) {
     "run" {
         Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
         $neurons = Start-Neurons; $publisher = Start-Publisher
+        $low = 0
         while (-not (Test-Path $stopFile)) {
             [void][W.K]::SetThreadExecutionState([uint32]2147483649)
             Start-Sleep 5
+            # An overloaded laptop froze for everybody on 29 December 2026: give up before that.
+            $mem = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB; $disk = (Get-PSDrive C).Free / 1GB
+            if ($mem -lt 300 -or $disk -lt 5) { $low++ } else { $low = 0 }
+            if ($low -ge 36) {
+                "{0:s} stopped: {1:N0} MB memory and {2:N1} GB disk free" -f (Get-Date), $mem, $disk | Add-Content logs\laptop.log
+                New-Item -ItemType File -Force $stopFile | Out-Null
+            }
             if ($neurons.HasExited) { Start-Sleep 30; $neurons = Start-Neurons }
             if ($publisher.HasExited) { Start-Sleep 30; $publisher = Start-Publisher }
         }
