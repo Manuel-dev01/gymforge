@@ -16,8 +16,10 @@ no public address and assays one package at a time.
    git clone <repository> gymforge && cd gymforge
    uv venv --python 3.12 && uv pip install -e ".[chain]"
    ```
-2. Copy the test wallets to `~/.bittensor/wallets`. Only the hotkeys and `coldkeypub.txt` are needed
-   once everybody is registered and staked. Leave coldkeys off a rented machine.
+2. Copy the test wallets to `~/.bittensor/wallets`. Validators sign weights with the hotkey: they need only
+   the hotkey and `coldkeypub.txt` once they are registered and staked. Keep their coldkeys, above all the
+   owner's, off a rented machine. Smiths and Breakers pay for commits and reveals with their coldkey, so
+   theirs has to be there. Keep only what the next submissions cost in those wallets.
 3. Serve `public/` over https under a name you own. With Caddy, the whole configuration is:
    ```
    gymforge.example.org {
