@@ -29,6 +29,10 @@ The raise per commit matters most. We first planned 26%, the chain's default for
 
 `python -m gymforge.chain.pricing` prints this table. On a local chain, the price after each of 14 commits (7 per channel) matched the formula.
 
+### Transaction fees come on top
+
+On testnet each commitment also paid the chain's own fee, measured on 29 December 2026: 0.0144 TAO, whatever its length. A package needs two, the hash and the reveal, so at the floor price it costs a miner **about 0.039 TAO** in all, not 0.01. The fees don't fall when the price does, so they also put a higher minimum under junk. The tables above count only our own price.
+
 ### Is the floor high enough?
 
 It has to cover what a package costs the validators.

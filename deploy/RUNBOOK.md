@@ -34,6 +34,11 @@ no public address and assays one package at a time.
 If validators use real models, put `GF_PANEL_BASE_URL` and `GF_PANEL_API_KEY` in the service's
 environment, not in `fleet.yaml`.
 
+## On a Windows laptop
+
+`powershell -ExecutionPolicy Bypass -File deploy\laptop.ps1 start` runs everything above, publishes through GitHub,
+keeps the laptop awake and survives closing the terminal. `status` and `stop` do what they say. Start Docker Desktop first.
+
 ## Every day
 
 | Look at | Healthy |
@@ -51,6 +56,7 @@ environment, not in `fleet.yaml`.
 |---|---|
 | `no validator permit; next epoch in N blocks` | Permits are given out at epoch boundaries. Wait; if it stays, the validator needs more stake. |
 | `weights rate limited, waiting` | Normal after a restart. |
+| `cannot cover the transaction fee` | The miner is out of TAO. A package costs about 0.04 TAO: 0.01 or more for the commit and 0.0144 in fees for each of its two transactions. If only the reveal is missing, top the wallet up within 10 minutes of the commit. |
 | `commit costs more than 0.25 TAO right now` | Many commits in a row made the next one dearer. The price halves every `half_life` blocks and the Smith retries by itself. |
 | Miners earn nothing although weights are set | Is the owner's hotkey setting weights? Its stake counts towards the consensus majority. |
 | EPs stay `pending` | For the first 11 minutes that is normal: the test seeds don't exist yet. After that, an outage on our side: read the validator's log for `no verdict on`. Docker down, drand unreachable or no answer from the model panel. Nothing is lost. |

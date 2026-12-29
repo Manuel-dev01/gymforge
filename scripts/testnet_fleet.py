@@ -16,6 +16,8 @@ import argparse
 import asyncio
 import datetime
 import math
+import random
+import time
 
 import bittensor as bt
 
@@ -57,6 +59,7 @@ async def main(a: argparse.Namespace) -> int:
             say(f"stopping: collateral_drain_ratio is {rate / 2**64:.3g}, not 1.0")
             return 1
 
+        todo = []
         for name, amount in funds.items():
             w = wallets[name]
             if await c.read("uid", hotkey_ss58=w.hotkey.ss58_address, netuid=a.netuid) is not None:
@@ -64,18 +67,48 @@ async def main(a: argparse.Namespace) -> int:
                 continue
             price = float((await c.subnets.burn(netuid=a.netuid)).tao)
             if price > a.max_price:
-                wait = math.log2(price / a.max_price) * 360 * BLOCK_S / 60
-                say(f"stopping before {name}: registering costs {price:.4f} TAO; try again in about {wait:.0f} min")
-                return 1
+                break
             want = amount + price * RISE + FEES
             held = float((await c.balances.get(w.coldkeypub.ss58_address)).tao)
-            if held < want:
+            if held < want - FEES:  # a failed attempt may have cost a fee
                 await chain.execute(bt.Transfer(dest_ss58=w.coldkeypub.ss58_address, amount_tao=round(want - held, 6)),
                                     owner, f"fund {name}")
-            uid = await chain.ensure_registered(w)
-            say(f"{name} is uid {uid}, paid {price:.4f} TAO, has "
-                f"{float((await c.balances.get(w.coldkeypub.ss58_address)).tao):.4f} left")
-            await stake(chain, a, name, w, owner)
+            todo.append(name)
+
+        # Registrations have to go through the MEV shield. Its key is good for one block, so a try
+        # often misses, and finding out takes two minutes. So everybody tries in parallel, spread
+        # over the 12 seconds of a block; the chain takes one registration per block.
+        async def join(name: str) -> bool:
+            w = wallets[name]
+            for _ in range(12):
+                await asyncio.sleep(random.uniform(0, 4 * BLOCK_S))
+                price = float((await c.subnets.burn(netuid=a.netuid)).tao)
+                if price > a.max_price:
+                    wait = math.log2(price / a.max_price) * 360 * BLOCK_S / 60
+                    say(f"stopping before {name}: registering costs {price:.4f} TAO; try again in about {wait:.0f} min")
+                    return False
+                try:
+                    result = await c.execute(bt.BurnedRegister(netuid=a.netuid, rate_tolerance=0.5), w)
+                    message = result.message
+                except Exception as exc:
+                    message = repr(exc)
+                # A try that reports failure may have landed all the same.
+                uid = await c.read("uid", hotkey_ss58=w.hotkey.ss58_address, netuid=a.netuid)
+                if uid is not None:
+                    break
+                print(f"{time.strftime('%X')} {name}: not yet: {message[:200]}", flush=True)
+            else:
+                return False
+            say(f"{name} is uid {uid}, has {float((await c.balances.get(w.coldkeypub.ss58_address)).tao):.4f} TAO left")
+            return True
+
+        joined = await asyncio.gather(*(join(name) for name in todo))
+        for name, ok in zip(todo, joined):
+            if ok:
+                await stake(chain, a, name, wallets[name], owner)
+        for w in wallets.values():
+            if await c.read("uid", hotkey_ss58=w.hotkey.ss58_address, netuid=a.netuid) is None:
+                return 1
         say("everybody is registered")
     return 0
 
@@ -116,7 +149,7 @@ if __name__ == "__main__":
     ap.add_argument("netuid", type=int)
     ap.add_argument("--go", action="store_true")
     ap.add_argument("--only", default="")
-    ap.add_argument("--miner-tao", type=float, default=0.04, help="for commits: about 3 packages each")
+    ap.add_argument("--miner-tao", type=float, default=0.04, help="for commits: 1 package; each costs about 0.04 with fees")
     ap.add_argument("--validator-tao", type=float, default=0.02, help="for its own fees")
     ap.add_argument("--stake", type=float, default=0.0, help="TAO that gf_owner stakes on each validator, once")
     ap.add_argument("--max-price", type=float, default=0.01)

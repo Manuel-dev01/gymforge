@@ -1,0 +1,741 @@
+
+[2026-12-25T21:04:58Z] $ btcli query subnet-registration-cost
+τ1.000000000
+
+[2026-12-25T21:05:06Z] $ btcli tx register-subnet -y
+
+Register
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        register a new subnet
+
+Fees
+  estimated fee  ~τ0.001731779
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      register_subnet
+  cost           τ1.000000000
+  hotkey         gf_owner/default (5DJcKHud6xeREG7FPekxVCy8mgDyhuzStFmn8Y9SUuYeoVcH)
+error[rate_limited]: A per-key rate limit blocked this extrinsic before 
+inclusion (weights commit/set or network registration). Wait for the rate-limit 
+window, then retry
+  note: the chain rejected the call with RateLimitExceeded
+  help: wait for the rate-limit window (weights commit/set or network tx), then 
+retry
+   see: https://www.bittensor.com/docs/errors/rate-limited
+for more information about this error, run btcli explain RateLimitExceeded
+[2026-12-25T21:07:25Z] register_subnet: rehearsal, next opening is block 8741403: failed: A per-key rate limit blocked this extrinsic before inclusion (weights commit/set or network registration). Wait for the rate-limit window, then retry.
+[2026-12-25T21:08:24Z] register_subnet: waiting for block 8741403, now 8740722, tip 0.01
+[2026-12-25T21:11:56Z] register_subnet: waiting for block 8741403, now 8740740, tip 0.3
+[2026-12-25T23:23:16Z] register_subnet: signed at block 8741397, cost 1.0, opening 8741403
+[2026-12-25T23:24:27Z] register_subnet: block 8741402: ok
+
+[2026-12-25T23:24:56Z] $ btcli tx start-call --netuid 787 -y
+[2026-12-25T23:24:57Z] register_subnet: DONE: gf_owner owns netuid [787]
+requires: subnet owner coldkey
+
+Start call
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        activate subnet 787
+
+Fees
+  estimated fee  ~τ0.000172344
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      start_call
+  netuid         787
+✓ activate subnet 787
+
+Result
+  fee        τ0.000172344
+  block      0xf00b5754d306fe1b81b4d1f9fe172030e5b3c571595f801d448dbf38d8101edb
+  extrinsic  8741407-0006
+
+[2026-12-25T23:25:15Z] $ btcli tx trim-subnet --netuid 787 --max-n 128 -y
+requires: subnet owner coldkey
+
+Trim subnet
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        trim netuid 787 to at most 128 UIDs
+
+Fees
+  estimated fee  ~τ0.000151410
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      trim_subnet
+  netuid         787
+  max n          128
+✓ trim netuid 787 to at most 128 UIDs
+
+Result
+  fee        τ0.000151410
+  block      0x71f578cd296a05c6c39c98543537830bd282812c75e904f31ea2171a47b95459
+  extrinsic  8741408-0006
+
+[2026-12-25T23:25:27Z] $ btcli tx set-mechanism-count --netuid 787 --mechanism-count 2 -y
+requires: subnet owner coldkey
+
+Set mechanism count
+  wallet           gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary          set mechanism count to 2 on netuid 787
+
+Fees
+  estimated fee    ~τ0.000317786
+
+Signer
+  signer           gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield       off — no protection (call is visible in the mempool)
+
+Transaction
+  operation        set_mechanism_count
+  netuid           787
+  mechanism count  2
+✓ set mechanism count to 2 on netuid 787
+
+Result
+  fee        τ0.000317786
+  block      0x592962d20af4c96062b81f0cfe387dc32fbaf0900eda2ca88ee03edff57f364d
+  extrinsic  8741409-0007
+
+[2026-12-25T23:25:39Z] $ btcli call AdminUtils.sudo_set_mechanism_emission_split --args {"netuid": 787, "maybe_split": [49151, 16384]} -y
+
+Call
+  target         AdminUtils.sudo_set_mechanism_emission_split
+  summary        AdminUtils.sudo_set_mechanism_emission_split
+
+Fees
+  estimated fee  unavailable
+
+Signer
+  signer         gf_owner
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      AdminUtils.sudo_set_mechanism_emission_split
+  netuid         787
+  maybe split    [49151, 16384]
+✓ submitted AdminUtils.sudo_set_mechanism_emission_split
+
+Result
+  fee        τ0.000172264
+  block      0x0077957844c18f55e32cc44006e1cafa0ae755780207f0efde6f91cf14bb93ca
+  extrinsic  8741410-0006
+
+[2026-12-25T23:26:16Z] $ btcli hparams set --netuid 787 --name collateral_lock_share --value 0.75 -y
+requires: subnet owner coldkey
+
+Set hyperparameter
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set hyperparameter collateral_lock_share=49151 on netuid 787
+
+Fees
+  estimated fee  ~τ0.000171566
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_hyperparameter
+  netuid         787
+  name           collateral_lock_share
+  value          49151
+✓ set hyperparameter collateral_lock_share=49151 on netuid 787
+
+Result
+  fee        τ0.000171566
+  block      0x1d5339e1f11bac405662b6d84f4114f693bddcad701cd0fde28d7b41c2f1c496
+  extrinsic  8741414-0006
+
+[2026-12-25T23:26:39Z] $ btcli hparams set --netuid 787 --name collateral_drain_ratio --value 1 -y
+requires: subnet owner coldkey
+
+Set hyperparameter
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set hyperparameter collateral_drain_ratio=1 on netuid 787
+
+Fees
+  estimated fee  ~τ0.000171573
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_hyperparameter
+  netuid         787
+  name           collateral_drain_ratio
+  value          1
+✓ set hyperparameter collateral_drain_ratio=1 on netuid 787
+
+Result
+  fee        τ0.000171573
+  block      0x5a136eb3d17680f89637f52f966ee08479af87345852bf4441eeb32af1de7b84
+  extrinsic  8741415-0006
+
+[2026-12-25T23:26:51Z] $ btcli hparams set --netuid 787 --name network_pow_registration_allowed --value true -y
+requires: subnet owner coldkey
+
+Set hyperparameter
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set hyperparameter network_pow_registration_allowed=1 on netuid 787
+
+Fees
+  estimated fee  ~τ0.000061322
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_hyperparameter
+  netuid         787
+  name           network_pow_registration_allowed
+  value          1
+✓ set hyperparameter network_pow_registration_allowed=1 on netuid 787
+
+Result
+  fee        τ0.000061322
+  block      0x746bcecacd3366307359e059b593a604aa34b872f35b9f554a5c2eddd0607378
+  extrinsic  8741416-0007
+
+[2026-12-25T23:27:02Z] $ btcli hparams set --netuid 787 --name commit_reveal_weights_enabled --value true -y
+requires: subnet owner coldkey
+
+Set hyperparameter
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set hyperparameter commit_reveal_weights_enabled=1 on netuid 787
+
+Fees
+  estimated fee  ~τ0.000125572
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_hyperparameter
+  netuid         787
+  name           commit_reveal_weights_enabled
+  value          1
+✓ set hyperparameter commit_reveal_weights_enabled=1 on netuid 787
+
+Result
+  fee        τ0.000125572
+  block      0x3423b4aa8ed08a0d3ee6042099df04b621d75b87340aa99814192098e73e53cb
+  extrinsic  8741417-0006
+
+[2026-12-25T23:27:15Z] $ btcli hparams set --netuid 787 --name yuma3_enabled --value true -y
+requires: subnet owner coldkey
+
+Set hyperparameter
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set hyperparameter yuma3_enabled=1 on netuid 787
+
+Fees
+  estimated fee  ~τ0.000117960
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_hyperparameter
+  netuid         787
+  name           yuma3_enabled
+  value          1
+✓ set hyperparameter yuma3_enabled=1 on netuid 787
+
+Result
+  fee        τ0.000117960
+  block      0x467a34d2416f217e8db40fb5394ba64efb095013385212d6a3bf499637b4d893
+  extrinsic  8741418-0006
+
+[2026-12-25T23:27:26Z] $ btcli hparams set --netuid 787 --name liquid_alpha_enabled --value true -y
+requires: subnet owner coldkey
+
+Set hyperparameter
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set hyperparameter liquid_alpha_enabled=1 on netuid 787
+
+Fees
+  estimated fee  ~τ0.000117243
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_hyperparameter
+  netuid         787
+  name           liquid_alpha_enabled
+  value          1
+✓ set hyperparameter liquid_alpha_enabled=1 on netuid 787
+
+Result
+  fee        τ0.000117243
+  block      0xee8cb920e5699b725f5ccb511e06a0da6458b2d0f290696553249bf60fc156aa
+  extrinsic  8741420-0007
+
+[2026-12-25T23:27:51Z] $ btcli commitments burn-config --netuid 787 --mechid 0 --channel 1 --name max_burn --value 10 -y
+requires: subnet owner coldkey
+
+Set commit burn
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set commit burn max_burn=10000000000 on netuid 787, mechanism 0, channel 1
+
+Fees
+  estimated fee  ~τ0.000171512
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_commit_burn
+  netuid         787
+  name           max_burn
+  value          10000000000
+  mechid         0
+  channel        1
+✓ set commit burn max_burn=10000000000 on netuid 787, mechanism 0, channel 1
+
+Result
+  fee        τ0.000171512
+  block      0xa58685e24764618fad3120f6ef9db55bec1a6941c04ee404060e62f23ebb2723
+  extrinsic  8741421-0007
+verify: `btcli query commit-burn ...`
+
+[2026-12-25T23:28:03Z] $ btcli commitments burn-config --netuid 787 --mechid 0 --channel 1 --name min_burn --value 0.01 -y
+requires: subnet owner coldkey
+
+Set commit burn
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set commit burn min_burn=10000000 on netuid 787, mechanism 0, channel 1
+
+Fees
+  estimated fee  ~τ0.000171512
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_commit_burn
+  netuid         787
+  name           min_burn
+  value          10000000
+  mechid         0
+  channel        1
+✓ set commit burn min_burn=10000000 on netuid 787, mechanism 0, channel 1
+
+Result
+  fee        τ0.000171512
+  block      0x8be8d4b617f06f4cd95283a780c34e00152075f1ea178d79be1acaa26ea5ab7f
+  extrinsic  8741422-0007
+verify: `btcli query commit-burn ...`
+
+[2026-12-25T23:28:15Z] $ btcli commitments burn-config --netuid 787 --mechid 0 --channel 1 --name half_life --value 360 -y
+requires: subnet owner coldkey
+
+Set commit burn
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set commit burn half_life=360 on netuid 787, mechanism 0, channel 1
+
+Fees
+  estimated fee  ~τ0.000171509
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_commit_burn
+  netuid         787
+  name           half_life
+  value          360
+  mechid         0
+  channel        1
+✓ set commit burn half_life=360 on netuid 787, mechanism 0, channel 1
+
+Result
+  fee        τ0.000171509
+  block      0x40d9b36c4f73fa8d69b7076c0f9fcebcae6ebdfeb8c5cbe122c65699e30ff6d0
+  extrinsic  8741423-0008
+verify: `btcli query commit-burn ...`
+
+[2026-12-25T23:28:27Z] $ btcli commitments burn-config --netuid 787 --mechid 0 --channel 1 --name increase_mult --value 1.05 -y
+requires: subnet owner coldkey
+
+Set commit burn
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set commit burn increase_mult=19369081277395029196 on netuid 787, mechanism 0, channel 1
+
+Fees
+  estimated fee  ~τ0.000171516
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_commit_burn
+  netuid         787
+  name           increase_mult
+  value          19369081277395029196
+  mechid         0
+  channel        1
+✓ set commit burn increase_mult=19369081277395029196 on netuid 787, mechanism 0,
+channel 1
+
+Result
+  fee        τ0.000171516
+  block      0x9845c56f5da3a980f701d269148f9bd9fd8083567db22741e5839e8fd5002437
+  extrinsic  8741425-0007
+verify: `btcli query commit-burn ...`
+
+[2026-12-25T23:28:51Z] $ btcli commitments burn-config --netuid 787 --mechid 0 --channel 1 --name enabled --value true -y
+requires: subnet owner coldkey
+
+Set commit burn
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set commit burn enabled=True on netuid 787, mechanism 0, channel 1
+
+Fees
+  estimated fee  ~τ0.000171508
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_commit_burn
+  netuid         787
+  name           enabled
+  value          yes
+  mechid         0
+  channel        1
+✓ set commit burn enabled=True on netuid 787, mechanism 0, channel 1
+
+Result
+  fee        τ0.000171508
+  block      0x16faf0cbf688d55420bf502456bf6e77ce346cd4d486736a4213e031c9468f97
+  extrinsic  8741427-0006
+verify: `btcli query commit-burn ...`
+
+[2026-12-25T23:29:15Z] $ btcli commitments burn-config --netuid 787 --mechid 1 --channel 1 --name max_burn --value 10 -y
+requires: subnet owner coldkey
+
+Set commit burn
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set commit burn max_burn=10000000000 on netuid 787, mechanism 1, channel 1
+
+Fees
+  estimated fee  ~τ0.000171512
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_commit_burn
+  netuid         787
+  name           max_burn
+  value          10000000000
+  mechid         1
+  channel        1
+✓ set commit burn max_burn=10000000000 on netuid 787, mechanism 1, channel 1
+
+Result
+  fee        τ0.000171512
+  block      0xdcb53baa00788137a47c77bde674db2b5eb74e1117715d32df34ddce1e41945e
+  extrinsic  8741429-0006
+verify: `btcli query commit-burn ...`
+
+[2026-12-25T23:29:39Z] $ btcli commitments burn-config --netuid 787 --mechid 1 --channel 1 --name min_burn --value 0.01 -y
+requires: subnet owner coldkey
+
+Set commit burn
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set commit burn min_burn=10000000 on netuid 787, mechanism 1, channel 1
+
+Fees
+  estimated fee  ~τ0.000171512
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_commit_burn
+  netuid         787
+  name           min_burn
+  value          10000000
+  mechid         1
+  channel        1
+✓ set commit burn min_burn=10000000 on netuid 787, mechanism 1, channel 1
+
+Result
+  fee        τ0.000171512
+  block      0xbb3c154a3a3f0ff094002c96d482c168e3e23cef7b477a25c2ab6b82ee6f4168
+  extrinsic  8741430-0009
+verify: `btcli query commit-burn ...`
+
+[2026-12-25T23:29:51Z] $ btcli commitments burn-config --netuid 787 --mechid 1 --channel 1 --name half_life --value 360 -y
+requires: subnet owner coldkey
+
+Set commit burn
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set commit burn half_life=360 on netuid 787, mechanism 1, channel 1
+
+Fees
+  estimated fee  ~τ0.000171509
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_commit_burn
+  netuid         787
+  name           half_life
+  value          360
+  mechid         1
+  channel        1
+✓ set commit burn half_life=360 on netuid 787, mechanism 1, channel 1
+
+Result
+  fee        τ0.000171509
+  block      0x0b8f39046cd65defcf949535a2d02535ad7dbbc99e1cd7fce8a0bdecdd7fb9c8
+  extrinsic  8741431-0007
+verify: `btcli query commit-burn ...`
+
+[2026-12-25T23:30:04Z] $ btcli commitments burn-config --netuid 787 --mechid 1 --channel 1 --name increase_mult --value 1.05 -y
+requires: subnet owner coldkey
+
+Set commit burn
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set commit burn increase_mult=19369081277395029196 on netuid 787, mechanism 1, channel 1
+
+Fees
+  estimated fee  ~τ0.000171516
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_commit_burn
+  netuid         787
+  name           increase_mult
+  value          19369081277395029196
+  mechid         1
+  channel        1
+✓ set commit burn increase_mult=19369081277395029196 on netuid 787, mechanism 1,
+channel 1
+
+Result
+  fee        τ0.000171516
+  block      0x9a227dad3aca38f7ec99fd6141bf9b28dd77cfb1a1e4ed0a8dd1a61bb6f4cd0e
+  extrinsic  8741433-0006
+verify: `btcli query commit-burn ...`
+
+[2026-12-25T23:30:27Z] $ btcli commitments burn-config --netuid 787 --mechid 1 --channel 1 --name enabled --value true -y
+requires: subnet owner coldkey
+
+Set commit burn
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set commit burn enabled=True on netuid 787, mechanism 1, channel 1
+
+Fees
+  estimated fee  ~τ0.000171508
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_commit_burn
+  netuid         787
+  name           enabled
+  value          yes
+  mechid         1
+  channel        1
+✓ set commit burn enabled=True on netuid 787, mechanism 1, channel 1
+
+Result
+  fee        τ0.000171508
+  block      0x60a779d517b0b56af017b0eaa10507b983173a746f23ac87b76f657a2e9e4d6c
+  extrinsic  8741435-0006
+verify: `btcli query commit-burn ...`
+
+[2026-12-25T23:30:51Z] $ btcli hparams get --netuid 787
+hyperparameters netuid 787
+                   epoch_consensus                     0               epoch consensus mechanism
+                             kappa                 32767  ≈ 0.5        consensus majority-stake threshold
+                   immunity_period                  5000  ≈ 16h 40m    prune-immunity window for new neurons
+               min_allowed_weights                     1               minimum weights per submission
+                 max_weights_limit                 65535  ≈ 1          cap on a single miner's weight
+                             tempo                   360  ≈ 1h 12m     blocks per consensus epoch
+                   weights_version                     0               minimum version key for set_weights
+                weights_rate_limit                   100  ≈ 20m        wait between weight submissions
+                   activity_cutoff                  5000  ≈ 16h 40m    no-weights window before inactive
+            activity_cutoff_factor                 13889               activity cutoff, per-mille of tempo
+              registration_allowed                  True               burn registration toggle
+          target_regs_per_interval                     2               historical registration-rate target
+                          min_burn                500000  = τ0.0005    burned-registration cost floor
+                          max_burn          100000000000  = τ100       burned-registration cost ceiling
+                    burn_half_life                   360  ≈ 1h 12m     shared burn/PoW decay half-life
+                burn_increase_mult  23242897532874035200  ≈ 1.26       shared burn/PoW bump multiplier
+                  bonds_moving_avg                900000  ≈ 0.9        bonds EMA smoothing factor
+                max_regs_per_block                     1               per-block registration cap
+                serving_rate_limit                    50  ≈ 10m        cooldown between axon and url updates
+                    max_validators                    64               top-stake validator permit cap
+              commit_reveal_period                     1               weight commit-to-reveal delay
+     commit_reveal_weights_enabled                  True               commit-reveal weights toggle
+                        alpha_high                 58982  ≈ 0.9        liquid-alpha smoothing upper bound
+                         alpha_low                 45875  ≈ 0.7        liquid-alpha smoothing lower bound
+              liquid_alpha_enabled                  True               per-weight bonds EMA (liquid alpha)
+           alpha_sigmoid_steepness                  1000               liquid-alpha sigmoid steepness
+                      yuma_version                     3               epoch consensus variant (2 or 3)
+                  subnet_is_active                  True               subnet started (staking + emissions)
+                 transfers_enabled                  True               stake transfers between coldkeys
+               bonds_reset_enabled                 False               bonds reset on metadata commit
+            user_liquidity_enabled                 False               legacy user-LP flag (always false)
+                 owner_cut_enabled                  True               owner cut on? (derived, read-only)
+                    owner_emission   3320329489486196244  ≈ 0.18       owner share of emission (slot 2)
+                validator_emission   7563207292111677685  ≈ 0.41       validator share of emission (slot 3)
+                    miner_emission   7563207292111677686  ≈ 0.41       miner share of emission (slot 4)
+       owner_cut_auto_lock_enabled                 False               auto-lock the owner's emission cut
+                 min_childkey_take                     0  ≈ 0          floor for childkey take
+             collateral_lock_share                 49151  ≈ 0.75       registration price share locked
+            collateral_drain_ratio                     1  ≈ 5.421e-20  collateral released per α earned
+                     gamma_enabled                 False               gamma minting toggle
+                  adjustment_alpha                     0  ≈ 0          historical adjustment smoothing
+                     bonds_penalty                 65535  ≈ 1          penalty on out-of-consensus bonds
+                  max_allowed_uids                   128               neuron slot capacity before pruning
+                    max_difficulty   4611686018427387903               PoW registration difficulty ceiling
+  network_pow_registration_allowed                  True               PoW registration toggle
+         owner_immune_neuron_limit                     1               owner-designated prune-immune UIDs
+                               rho                    10               trust curve steepness
+                     yuma3_enabled                  True               yuma3 consensus variant toggle
+
+  help: --name kappa explains one parameter and how to set it
+   see: https://www.bittensor.com/docs/hyperparameters
+
+[2026-12-25T23:30:57Z] $ btcli query mechanism-count --netuid 787
+2
+
+[2026-12-25T23:31:02Z] $ btcli query mechanism-emission-split --netuid 787
+[49151, 16384]
+
+[2026-12-25T23:31:07Z] $ btcli commitments price --netuid 787 --mechid 0 --channel 1
+channel commitment burn
+            enabled  True
+               burn  τ0.010000000
+        stored_burn  τ0.010000000
+           min_burn  τ0.010000000
+           max_burn  τ10.000000000
+          half_life  360
+      increase_mult  1.049999999999999999956631913
+  last_update_block  8741436
+   price_is_decayed  True
+
+[2026-12-25T23:31:13Z] $ btcli commitments price --netuid 787 --mechid 1 --channel 1
+channel commitment burn
+            enabled  True
+               burn  τ0.010000000
+        stored_burn  τ0.010000000
+           min_burn  τ0.010000000
+           max_burn  τ10.000000000
+          half_life  360
+      increase_mult  1.049999999999999999956631913
+  last_update_block  8741437
+   price_is_decayed  True
+[2026-12-25T23:31:33Z] testnet_fleet: stopping before val1: registering costs 0.9348 TAO; try again in about 596 min
+[2026-12-25T23:32:02Z] $ btcli hparams set --netuid 787 --name collateral_drain_ratio --value 1.0 -y   (corrects 1, which is raw bits)
+requires: subnet owner coldkey
+
+Set hyperparameter
+  wallet         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  summary        set hyperparameter collateral_drain_ratio=18446744073709551616 on netuid 787
+
+Fees
+  estimated fee  ~τ0.000171573
+
+Signer
+  signer         gf_owner (5ECfV2fyGFChNS3qQ9Pb8vSfYNuxuPhw5kqDtwoZLVZcPMf6)
+  mev shield     off — no protection (call is visible in the mempool)
+
+Transaction
+  operation      set_hyperparameter
+  netuid         787
+  name           collateral_drain_ratio
+  value          18446744073709551616
+error[rate_limited]: default transaction rate limit exceeded
+  note: the chain rejected the call with TxRateLimitExceeded
+  note: an owner or admin transaction (e.g. set_children, tempo or 
+hyperparameter updates, setting the owner hotkey) was repeated within its 
+rate-limit window for that key and subnet, or the oracle fed the TAO/USD price 
+twice in one block. Check when the same transaction type last succeeded and wait
+for the limit to pass
+  help: wait for the rate-limit window to pass, then retry
+   see: https://www.bittensor.com/docs/errors/chain/TxRateLimitExceeded
+for more information about this error, run btcli explain TxRateLimitExceeded
+collateral_drain_ratio  netuid 787
+    value  1
+  reading  5.421e-20
+
+[2026-12-25T23:38:34Z] testnet_fleet: stopping: collateral_drain_ratio is 5.42e-20, not 1.0
+[2026-12-25T23:39:03Z] testnet_fleet: stopping: collateral_drain_ratio is 5.42e-20, not 1.0
+[2026-12-25T23:59:09Z] testnet_fleet: stopping: collateral_drain_ratio is 5.42e-20, not 1.0
+[2026-12-26T00:19:14Z] testnet_fleet: stopping: collateral_drain_ratio is 5.42e-20, not 1.0
+[2026-12-26T00:39:19Z] testnet_fleet: stopping: collateral_drain_ratio is 5.42e-20, not 1.0
+[2026-12-26T00:59:24Z] testnet_fleet: stopping: collateral_drain_ratio is 5.42e-20, not 1.0
+[2026-12-26T01:19:29Z] testnet_fleet: stopping: collateral_drain_ratio is 5.42e-20, not 1.0
+[2026-12-26T01:39:32Z] testnet_fleet: stopping: collateral_drain_ratio is 5.42e-20, not 1.0
+[2026-12-26T01:59:32Z] corrected: collateral_drain_ratio
+collateral_drain_ratio  netuid 787
+    value  18446744073709551616
+  reading  1
+[2026-12-26T01:59:36Z] testnet_fleet: stopping before val1: registering costs 0.2249 TAO; try again in about 448 min
+[2026-12-26T02:19:44Z] testnet_fleet: stopping before val1: registering costs 0.1851 TAO; try again in about 428 min
+[2026-12-26T02:39:50Z] testnet_fleet: stopping before val1: registering costs 0.1524 TAO; try again in about 408 min
+[2026-12-26T02:59:56Z] testnet_fleet: stopping before val1: registering costs 0.1257 TAO; try again in about 388 min
+[2026-12-26T03:20:12Z] testnet_fleet: stopping before val1: registering costs 0.1035 TAO; try again in about 368 min
+[2026-12-26T05:01:12Z] testnet_fleet: stopping before val1: registering costs 0.0391 TAO; try again in about 267 min
+[2026-12-26T05:21:17Z] testnet_fleet: stopping before val1: registering costs 0.0322 TAO; try again in about 247 min
+[2026-12-26T05:41:23Z] testnet_fleet: stopping before val1: registering costs 0.0266 TAO; try again in about 227 min
+[2026-12-26T06:01:29Z] testnet_fleet: stopping before val1: registering costs 0.0219 TAO; try again in about 206 min
+[2026-12-26T06:21:35Z] testnet_fleet: stopping before val1: registering costs 0.0181 TAO; try again in about 186 min
+[2026-12-26T06:41:41Z] testnet_fleet: stopping before val1: registering costs 0.0149 TAO; try again in about 166 min
+[2026-12-26T07:01:47Z] testnet_fleet: stopping before val1: registering costs 0.0123 TAO; try again in about 146 min
+[2026-12-26T07:21:53Z] testnet_fleet: stopping before val1: registering costs 0.0101 TAO; try again in about 126 min
+[2026-12-26T07:42:01Z] testnet_fleet: stopping before val1: registering costs 0.0083 TAO; try again in about 106 min
+[2026-12-29T11:32:09Z] testnet_fleet: val1 is uid 3, paid 0.0005 TAO, has 0.0209 left
+[2026-12-29T11:32:42Z] testnet_fleet: staked 0.05 TAO on val1: 90.865368445α₇₈₇
+[2026-12-29T11:35:04Z] testnet_fleet: val2 is uid 4, paid 0.0006 TAO, has 0.0210 left
+[2026-12-29T11:35:43Z] testnet_fleet: staked 0.05 TAO on val2: 82.518094669α₇₈₇
+[2026-12-29T11:41:16Z] testnet_fleet: smith1 is uid 5, paid 0.0008 TAO, has 0.0410 left
+[2026-12-29T12:00:33Z] testnet_fleet: smith8 is uid 6, has 0.0411 TAO left
+[2026-12-29T12:03:37Z] testnet_fleet: smith5 is uid 7, has 0.0410 TAO left
+[2026-12-29T12:03:55Z] testnet_fleet: smith6 is uid 8, has 0.0407 TAO left
+[2026-12-29T12:04:15Z] testnet_fleet: smith4 is uid 9, has 0.0404 TAO left
+[2026-12-29T12:04:26Z] testnet_fleet: smith3 is uid 10, has 0.0401 TAO left
+[2026-12-29T12:05:26Z] testnet_fleet: smith10 is uid 11, has 0.0392 TAO left
+[2026-12-29T12:06:30Z] testnet_fleet: breaker1 is uid 12, has 0.0386 TAO left
+[2026-12-29T12:06:32Z] testnet_fleet: smith2 is uid 13, has 0.0379 TAO left
+[2026-12-29T12:08:36Z] testnet_fleet: smith9 is uid 14, has 0.0366 TAO left
+[2026-12-29T12:09:57Z] testnet_fleet: smith7 is uid 15, has 0.0359 TAO left
+[2026-12-29T12:09:59Z] testnet_fleet: everybody is registered
