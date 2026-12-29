@@ -1,0 +1,71 @@
+{
+ "a0": {
+  "determinism_seeds": 8
+ },
+ "a1": {
+  "max_probe_mean": 0.02,
+  "min_reference_pass": 0.99,
+  "pass_threshold": 0.5,
+  "tasks": 64
+ },
+ "a2": {
+  "decision": "evidence",
+  "max_spearman": -0.6,
+  "max_strong_top": 0.5,
+  "min_strong_peak": 0.25,
+  "tasks_per_level": 8
+ },
+ "a3": {
+  "penalty": 0.3,
+  "penalty_rate": 0.05,
+  "reject_rate": 0.1
+ },
+ "a4": {
+  "centroid_prompts": 32,
+  "code_sim_zero": 0.8,
+  "distance": "calibrated"
+ },
+ "breaks": {
+  "confirm_per_level": 96,
+  "min_rate": {
+   "cheap_program": 0.2,
+   "reference": 0.1,
+   "universal": 0.2
+  },
+  "replay_known": 64,
+  "screen_per_level": 24,
+  "weak_fail_below": 0.5
+ },
+ "config_version": "0.4.0",
+ "limits": {
+  "claim_s": 300,
+  "package_s": 300
+ },
+ "panel": {
+  "mode": "none"
+ },
+ "retest": {
+  "every_epochs": 10,
+  "tasks": 32
+ },
+ "score": {
+  "epoch_blocks": 360,
+  "gamma": 0.5,
+  "half_life_days": 30,
+  "max_new_eps_per_epoch": 3,
+  "saturation_top_pass": 0.9
+ },
+ "seeds": {
+  "delay_s": 660,
+  "reveal_s": 600
+ },
+ "settle": {
+  "cap_fraction": 0.5,
+  "fragility": 0.7,
+  "horizon_days": 14,
+  "miner_split": [
+   0.75,
+   0.25
+  ]
+ }
+}
