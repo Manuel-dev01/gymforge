@@ -754,3 +754,4 @@ collateral_drain_ratio  netuid 787
 [2026-12-29T17:17:16Z] testnet_fleet: sent 0.1 TAO to gf_attacker
 [2026-12-29T17:18:31Z] testnet_fleet: gf_attacker is uid 16, has 0.0983 TAO left
 [2026-12-29T17:19:53Z] testnet_fleet: gf_attacker submitted the flawed package 8443d032fbf44698ef52ae2488e0331d6a12c13c86245b64a4c9f7b350665848, has 0.0703 TAO left
+[2026-12-29T20:46:11Z] testnet_fleet: sent 0.0378 TAO to smith10

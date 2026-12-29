@@ -1,0 +1,32 @@
+# The testnet fleet as it runs on a rented server with 2 cores (since 29 December 2026), served at base_url.
+# cp deploy/fleet.server.yaml fleet.yaml; for more cores drop --parallel 1. See deploy/RUNBOOK.md.
+netuid: 787
+network: test
+base_url: https://gymforge.boxd.sh
+processes:
+  validator-owner:
+    run: gymforge validator --netuid {netuid} --network {network} --wallet gf_owner --state public/validators/owner --parallel 1
+    heartbeat:
+      file: public/validators/owner/validator_state.json
+      max_age_s: 5400
+  validator-1:
+    run: gymforge validator --netuid {netuid} --network {network} --wallet gf_val1 --state public/validators/val1 --parallel 1
+    heartbeat:
+      file: public/validators/val1/validator_state.json
+      max_age_s: 5400
+  validator-2:
+    run: gymforge validator --netuid {netuid} --network {network} --wallet gf_val2 --state public/validators/val2 --parallel 1
+    heartbeat:
+      file: public/validators/val2/validator_state.json
+      max_age_s: 5400
+  metrics:
+    run: gymforge metrics --netuid {netuid} --network {network} --out public/metrics.jsonl
+    heartbeat:
+      file: public/metrics.jsonl
+      max_age_s: 3600
+  web:
+    run: python3 -m http.server 8000 --bind 0.0.0.0 --directory public
+  smiths:
+    run: gymforge smiths fleet --netuid {netuid} --network {network} --out public/ep --base-url {base_url}/ep
+  breaker-1:
+    run: gymforge breaker attacks --netuid {netuid} --network {network} --wallet gf_breaker1 --out public/claims --base-url {base_url}/claims --pool public/validators/val1/validator_state.json --interval 1800

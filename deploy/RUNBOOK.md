@@ -34,6 +34,9 @@ no public address and assays one package at a time.
 If validators use real models, put `GF_PANEL_BASE_URL` and `GF_PANEL_API_KEY` in the service's
 environment, not in `fleet.yaml`.
 
+Ours is a boxd machine with 2 cores and 8 GB, set up in this order: `deploy/fleet.server.yaml`, automatic sleep
+off, bot protection off (it answers validators with a browser check). It uses under 1 GB when nothing is being tested.
+
 ## On a Windows laptop
 
 `powershell -ExecutionPolicy Bypass -File deploy\laptop.ps1 start` runs everything above, publishes through GitHub,
