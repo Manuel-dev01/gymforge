@@ -1,6 +1,6 @@
 {
  "netuid": 787,
- "block": 8767234,
+ "block": 8768346,
  "validator": "5DJcKHud6xeREG7FPekxVCy8mgDyhuzStFmn8Y9SUuYeoVcH",
  "config_version": "0.4.0",
  "config_digest": "adda019dfd929c9c",
@@ -310,6 +310,32 @@
    "row": {
     "0": 1.0
    }
+  },
+  {
+   "mechid": 0,
+   "block": 8768338,
+   "time": 1798564356.0,
+   "extrinsic": "8768340-0006",
+   "row": {
+    "5": 0.10935602666829092,
+    "6": 0.11421864476120658,
+    "7": 0.11326282328918882,
+    "8": 0.10885781889987978,
+    "9": 0.11083721416984177,
+    "10": 0.1100994645794521,
+    "13": 0.1179645090084767,
+    "14": 0.11009911129865631,
+    "15": 0.10530438732500695
+   }
+  },
+  {
+   "mechid": 1,
+   "block": 8768338,
+   "time": 1798564356.0,
+   "extrinsic": "8768344-0006",
+   "row": {
+    "0": 1.0
+   }
   }
  ],
  "history": [
@@ -344,6 +370,28 @@
   {
    "block": 8766944,
    "time": 1798547628.0,
+   "eps": {
+    "accepted": 9,
+    "rejected": 1
+   },
+   "smiths": {
+    "5DFny5kcdy7JjZin4ApeQxCRtH7oZ8sfcahL1KVBh7zaDXmS": 0.1089,
+    "5DhWG8oP6ZhFoa3QePJoFU5PW2EF5v6krKWeUjdVAeg9MzA4": 0.1101,
+    "5DkAwXF4mRJmMsVb6HcFAWj8jn72SwQCf9uG65J1FUZXM84d": 0.118,
+    "5ECuBDscbva8xyW2cbndfWrTgaD4sZSCZDVXGYFsHGLw2jjJ": 0.1053,
+    "5FZVvnj5LDfd4GQ7B855ts7AXZsm5FhmwZWij4omMwAmUjpU": 0.1101,
+    "5G9X14SPyFkVz9camRidxC64ZBf4jNgQ1YXjpT1PTqdA2VzP": 0.1094,
+    "5GKkisHYwYtzr6i2sxRSFL1gTBCJrfu6u523Er94pMowj3Ri": 0.1133,
+    "5HYBQGSU3VLRHwsWptK3uddJkeP3R3Dmvm12r5MCM8JxxnzH": 0.1108,
+    "5Hdv7FLQbWHem4o2V9aD11sDN5Ei9ZjkEQhLMT9cyFn2b6S4": 0.1142
+   },
+   "breakers": {
+    "__burn__": 1.0
+   }
+  },
+  {
+   "block": 8768338,
+   "time": 1798564356.0,
    "eps": {
     "accepted": 9,
     "rejected": 1
