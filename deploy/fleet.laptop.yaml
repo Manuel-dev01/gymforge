@@ -1,6 +1,6 @@
 # The testnet fleet on a small machine without a public address: packages are served from a branch
-# of the GitHub repo, and each validator assays one package at a time. Works while the machine is
-# awake. Miners reveal within minutes, so what they have submitted stays valid when it sleeps.
+# of the GitHub repo, the ten Smiths share a process, and each validator assays one package at a
+# time. Works while the machine is awake. Miners reveal within minutes, so what they have submitted stays valid when it sleeps.
 #   cp deploy/fleet.laptop.yaml fleet.yaml, set netuid and base_url, then: gymforge up fleet.yaml
 # Next to it, where git may push: python scripts/publish_git.py public
 netuid: 0                               # <- the subnet
@@ -20,17 +20,10 @@ processes:
     run: gymforge validator --netuid {netuid} --network {network} --wallet gf_val2 --state public/validators/val2 --parallel 1
     heartbeat: {file: public/validators/val2/validator_state.json, max_age_s: 5400}
 
-  # One folder of packages per Smith. `python scripts/deal_envs.py` splits envs/ into fleet/smith1..10.
-  smith-1: {run: "gymforge smith fleet/smith1 --netuid {netuid} --network {network} --wallet gf_smith1 --out public/ep --base-url {base_url}/ep"}
-  smith-2: {run: "gymforge smith fleet/smith2 --netuid {netuid} --network {network} --wallet gf_smith2 --out public/ep --base-url {base_url}/ep"}
-  smith-3: {run: "gymforge smith fleet/smith3 --netuid {netuid} --network {network} --wallet gf_smith3 --out public/ep --base-url {base_url}/ep"}
-  smith-4: {run: "gymforge smith fleet/smith4 --netuid {netuid} --network {network} --wallet gf_smith4 --out public/ep --base-url {base_url}/ep"}
-  smith-5: {run: "gymforge smith fleet/smith5 --netuid {netuid} --network {network} --wallet gf_smith5 --out public/ep --base-url {base_url}/ep"}
-  smith-6: {run: "gymforge smith fleet/smith6 --netuid {netuid} --network {network} --wallet gf_smith6 --out public/ep --base-url {base_url}/ep"}
-  smith-7: {run: "gymforge smith fleet/smith7 --netuid {netuid} --network {network} --wallet gf_smith7 --out public/ep --base-url {base_url}/ep"}
-  smith-8: {run: "gymforge smith fleet/smith8 --netuid {netuid} --network {network} --wallet gf_smith8 --out public/ep --base-url {base_url}/ep"}
-  smith-9: {run: "gymforge smith fleet/smith9 --netuid {netuid} --network {network} --wallet gf_smith9 --out public/ep --base-url {base_url}/ep"}
-  smith-10: {run: "gymforge smith fleet/smith10 --netuid {netuid} --network {network} --wallet gf_smith10 --out public/ep --base-url {base_url}/ep"}
+  # Ten Smiths in one process: fleet/smith1 belongs to wallet gf_smith1, and so on.
+  # `python scripts/deal_envs.py` splits envs/ into those folders.
+  smiths:
+    run: gymforge smiths fleet --netuid {netuid} --network {network} --out public/ep --base-url {base_url}/ep
 
   breaker-1:
     run: >-

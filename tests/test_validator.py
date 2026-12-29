@@ -352,3 +352,48 @@ def test_a_failed_reveal_is_tried_again(net, monkeypatch, tmp_path):
     publisher = smith_miner.DirPublisher(tmp_path / "public", "https://x")
     asyncio.run(smith_miner.submit(net.chain, mock_wallet("a"), tmp_path / "good-6", publisher))
     assert len(asyncio.run(net.chain.submissions())) == 1
+
+
+def test_several_smiths_in_one_process_keep_their_own_journals(net, monkeypatch, tmp_path):
+    from gymforge.neurons import smith_miner
+
+    net.make("good")
+    for name in ("smith1", "smith2"):
+        (tmp_path / "fleet" / name).mkdir(parents=True)
+    (tmp_path / "good-6").rename(tmp_path / "fleet/smith1/good")
+    net.make("good")
+    (tmp_path / "good-6").rename(tmp_path / "fleet/smith2/good")
+
+    miners = {tmp_path / "fleet" / n: mock_wallet(w) for n, w in (("smith1", "a"), ("smith2", "b"))}
+    publisher = smith_miner.DirPublisher(tmp_path / "public", "https://x")
+
+    async def run():
+        task = asyncio.create_task(smith_miner.watch_many(net.chain, miners, publisher, 0.01, ".done-{name}", 0))
+        await asyncio.sleep(0.5)
+        task.cancel()
+
+    asyncio.run(run())
+    done = [(tmp_path / "fleet" / n / f".done-{n}").read_text().split() for n in ("smith1", "smith2")]
+    assert [len(d) for d in done] == [1, 1] and done[0] != done[1]
+
+
+def test_no_commit_without_the_money_for_the_reveal():
+    from types import SimpleNamespace as NS
+
+    from gymforge.chain.client import ChainFailure, SubtensorChain
+
+    async def value(x):
+        return x
+
+    def chain(held):
+        c = SubtensorChain("test", 7)
+        c._bt = NS(SetChannelCommitment=lambda **kw: kw)
+        c._client = NS(plan=lambda *a: value(NS(fee=NS(tao=0.0144))),
+                       identity=NS(commit_burn=lambda **kw: value({"burn": NS(tao=0.01)})),
+                       balances=NS(get=lambda a: value(NS(tao=held))))
+        return c
+
+    wallet = NS(coldkeypub=NS(ss58_address="x"))
+    asyncio.run(chain(0.0422)._can_reveal_too(wallet, 0, "h"))
+    with pytest.raises(ChainFailure, match="reveal need"):
+        asyncio.run(chain(0.0359)._can_reveal_too(wallet, 0, "h"))  # what our miners had

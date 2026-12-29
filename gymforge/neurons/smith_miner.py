@@ -20,6 +20,7 @@ from gymforge.ep.loader import canonical_tar, load_dir, package_hash
 log = logging.getLogger("gymforge.smith")
 
 RETRY_S = 24.0  # two blocks
+REVEAL_TRIES = 15  # about 8 minutes with the calls themselves; validators ignore a reveal after 10
 
 
 @dataclass(frozen=True)
@@ -41,7 +42,7 @@ class DirPublisher:
 
 async def publish(chain: Chain, wallet: Any, reveal: Reveal, mechid: int) -> None:
     """Validators ignore a reveal that comes late, so one hiccup must not cost the commit."""
-    for left in (2, 1, 0):
+    for left in reversed(range(REVEAL_TRIES)):
         try:
             await chain.publish(wallet, reveal, mechid)
             return
@@ -61,6 +62,20 @@ async def submit(chain: Chain, wallet: Any, ep_dir: Path, publisher: DirPublishe
     await publish(chain, wallet, reveal, SMITH_MECH)
     log.info("%s revealed at %s", package.manifest.name, reveal.url)
     return reveal
+
+
+async def watch_many(
+    chain: Chain, miners: dict[Path, Any], publisher: DirPublisher, poll_s: float, journal: str, stagger_s: float = 60.0,
+) -> None:
+    """Several Smiths in one process, for a small machine. ``miners`` maps folders of packages to wallets.
+
+    They start one after the other: every commit makes the next one dearer for a while.
+    """
+    async def one(i: int, envs: Path, wallet: Any) -> None:
+        await asyncio.sleep(i * stagger_s)
+        await watch(chain, wallet, envs, publisher, set(), poll_s, envs / journal.format(name=envs.name))
+
+    await asyncio.gather(*(one(i, *item) for i, item in enumerate(miners.items())))
 
 
 async def watch(

@@ -283,7 +283,20 @@ class SubtensorChain:
             raise
         return int(result.extrinsic_id.split("-")[0])
 
+    async def _can_reveal_too(self, wallet: Any, mechid: int, data: str) -> None:
+        """A commit without its reveal is money lost, and each of the two pays a fee."""
+        intent = self._bt.SetChannelCommitment(
+            netuid=self.netuid, mechid=mechid, channel=cm.HASH_CHANNEL, data=data, max_burn_tao=self.max_burn_tao)
+        fee = float((await self._client.plan(intent, wallet)).fee.tao)
+        burn = await self._client.identity.commit_burn(netuid=self.netuid, mechid=mechid, channel=cm.HASH_CHANNEL)
+        price = 0.0 if burn is None or burn["burn"] is None else float(burn["burn"].tao)
+        held = float((await self._client.balances.get(wallet.coldkeypub.ss58_address)).tao)
+        need = price * 1.3 + fee * 2.02  # others may commit first and raise the price
+        if held < need:
+            raise ChainFailure(f"a commit and its reveal need about {need:.4f} TAO, the wallet has {held:.4f}")
+
     async def commit_hash(self, wallet: Any, ep_hash: str, mechid: int = cm.SMITH_MECH) -> int:
+        await self._can_reveal_too(wallet, mechid, cm.encode_hash(ep_hash))
         return await self._commit(wallet, mechid, cm.HASH_CHANNEL, cm.encode_hash(ep_hash))
 
     async def publish(self, wallet: Any, reveal: cm.Reveal, mechid: int = cm.SMITH_MECH) -> int:

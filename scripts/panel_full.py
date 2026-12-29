@@ -106,7 +106,7 @@ def main(a: argparse.Namespace, panel: CappedPanel | None = None, runner=None) -
     dotenv.load(ROOT / ".env")
     panel = panel or CappedPanel.from_env(
         panel_config(a.max_tokens), max_usd=a.max_usd, concurrency=a.parallel, timeout_s=400)
-    runner, cfg = runner or get_runner(), copy.deepcopy(load_config())
+    runner, cfg = runner or get_runner(a.no_docker), copy.deepcopy(load_config())
     cfg["a2"]["tasks_per_level"] = a.tasks
     cache, official, code = TranscriptCache(a.out / "cache"), load_panel_config().params["max_tokens"], 0
     a.out.mkdir(parents=True, exist_ok=True)
@@ -137,6 +137,8 @@ def arguments(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--max-tokens", type=int, default=8192)
     ap.add_argument("--max-usd", type=float, default=1.0)
     ap.add_argument("--parallel", type=int, default=24)
+    ap.add_argument("--no-docker", action="store_true",
+                    help="if Docker is down, run package code directly on this machine: only for packages you wrote")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", type=Path, default=ROOT / "runs/panel-full")
     return ap.parse_args(argv)

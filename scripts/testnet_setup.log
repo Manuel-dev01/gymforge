@@ -739,3 +739,7 @@ collateral_drain_ratio  netuid 787
 [2026-12-29T12:08:36Z] testnet_fleet: smith9 is uid 14, has 0.0366 TAO left
 [2026-12-29T12:09:57Z] testnet_fleet: smith7 is uid 15, has 0.0359 TAO left
 [2026-12-29T12:09:59Z] testnet_fleet: everybody is registered
+[2026-12-29T14:20:04Z] testnet_fleet: sent 0.1208 TAO to smith1
+[2026-12-29T14:20:40Z] testnet_fleet: sent 0.0758 TAO to smith2
+[2026-12-29T14:21:31Z] testnet_fleet: sent 0.0758 TAO to smith3
+[2026-12-29T14:22:22Z] testnet_fleet: sent 0.0758 TAO to smith4

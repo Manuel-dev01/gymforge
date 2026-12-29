@@ -433,6 +433,25 @@ def smith(
 
 
 @app.command()
+def smiths(
+    fleet: Path = typer.Argument(..., exists=True, file_okay=False, help="One folder of packages per Smith."),
+    netuid: int = NETUID, network: str = NETWORK, out: Path = OUT, base_url: str = BASE_URL,
+    prefix: str = typer.Option("gf_", help="The wallet of folder smith1 is PREFIXsmith1."),
+    interval: float = typer.Option(4320.0, help="Seconds between submissions of one Smith; one tempo by default."),
+) -> None:
+    """Several Smiths in one process: a tenth of the memory of one process each."""
+    from gymforge.chain.client import open_wallet
+    from gymforge.neurons.smith_miner import DirPublisher, watch_many
+
+    folders = sorted((p for p in fleet.iterdir() if p.is_dir()), key=lambda p: (len(p.name), p.name))
+    if not folders:
+        raise _die(f"no folders in {fleet}")
+    journal = f".submitted-{network}-{netuid}-{prefix}{{name}}-default"  # the same as `gymforge smith` keeps
+    _neuron(lambda chain: watch_many(chain, {p: open_wallet(prefix + p.name, "default") for p in folders},
+                                     DirPublisher(out, base_url), interval, journal), network, netuid)
+
+
+@app.command()
 def breaker(
     attacks: Path = typer.Argument(..., exists=True, file_okay=False, help="Directory of attack programs."),
     netuid: int = NETUID, wallet: str = WALLET, hotkey: str = HOTKEY, network: str = NETWORK,

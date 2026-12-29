@@ -136,14 +136,15 @@ def test_the_example_fleet_is_valid_and_every_smith_has_work(request, tmp_path, 
     root = request.config.rootpath
     fleet = s.load_fleet(root / "deploy" / file)
     names = [p.name for p in fleet]
-    assert sum(n.startswith("validator") for n in names) == 3 and sum(n.startswith("smith") for n in names) == 10
+    assert sum(n.startswith("validator") for n in names) == 3
+    assert sum(n.startswith("smith-") for n in names) == 10 or "smiths" in names
     sys.path.insert(0, str(root / "scripts"))
     from deal_envs import deal
 
     dealt = deal(root / "envs", tmp_path, 10)
     assert all(dealt.values()) and sum(map(len, dealt.values())) == 31
     for p in fleet:
-        if p.name.startswith("smith"):
+        if p.name.startswith("smith-"):
             folder = p.command[4].split("/")[-1]
             assert (tmp_path / folder).is_dir() and p.command[p.command.index("--wallet") + 1] == f"gf_{folder}"
 
@@ -159,5 +160,5 @@ def test_every_example_command_parses(request, file):
     for p in s.load_fleet(request.config.rootpath / "deploy" / file):
         if p.command[1:3] == ["-m", "gymforge.cli"]:
             command = cli.commands[p.command[3]]
-            args = [a if not a.startswith("fleet/") else "envs" for a in p.command[4:]]
+            args = ["envs" if a.split("/")[0] == "fleet" else a for a in p.command[4:]]
             command.make_context(p.command[3], args)
