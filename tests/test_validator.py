@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import zlib
 from dataclasses import replace
 from pathlib import Path
@@ -262,12 +263,49 @@ def test_a_restarted_smith_does_not_pay_twice(net, tmp_path, monkeypatch):
         (tmp_path / f"{name}-6").rename(envs / name)
     publisher = smith_miner.DirPublisher(tmp_path / "public", "https://x")
 
+    journal = tmp_path / "journal"
+
     def run():
         with pytest.raises(Stop):
-            asyncio.run(smith_miner.watch(net.chain, mock_wallet("a"), envs, publisher, set(), 1, tmp_path / "journal"))
+            asyncio.run(smith_miner.watch(net.chain, mock_wallet("a"), envs, publisher, set(), 60, journal))
         return len(net.chain._history[("mock-a", 0, 1)])
 
-    assert [run(), run(), run()] == [1, 2, 2]
+    def later():
+        os.utime(journal, (0, 0))
+        return run()
+
+    # Restarted at once it waits: validators may not have read the first reveal yet.
+    assert [run(), run(), later(), later()] == [1, 1, 2, 2]
+
+
+def test_a_smith_without_connection_does_not_stop_the_others(net, tmp_path, monkeypatch):
+    from gymforge.neurons import smith_miner
+
+    sent, submit = [], smith_miner.submit
+
+    async def flaky(chain, wallet, ep_dir, publisher):
+        if ep_dir.parent.name == "smith1" and "smith1" not in sent:
+            sent.append("smith1")
+            raise ConnectionError("no response during the WebSocket handshake")
+        return await submit(chain, wallet, ep_dir, publisher)
+
+    monkeypatch.setattr(smith_miner, "submit", flaky)
+    miners = {}
+    for name, wallet in (("smith1", "a"), ("smith2", "b")):
+        net.make("good")
+        (tmp_path / "fleet" / name).mkdir(parents=True)
+        (tmp_path / "good-6").rename(tmp_path / "fleet" / name / "good")
+        miners[tmp_path / "fleet" / name] = mock_wallet(wallet)
+    publisher = smith_miner.DirPublisher(tmp_path / "public", "https://x")
+
+    async def go():
+        task = asyncio.create_task(smith_miner.watch_many(net.chain, miners, publisher, 0.01, ".done-{name}", 0))
+        await asyncio.sleep(0.5)
+        assert not task.done()
+        task.cancel()
+
+    asyncio.run(go())
+    assert all((envs / f".done-{envs.name}").exists() for envs in miners)  # smith1 on its second try
 
 
 def test_a_late_reveal_is_worth_nothing(net):

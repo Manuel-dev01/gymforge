@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from gymforge.chain.client import Chain, ChainFailure
+from gymforge.chain.client import Chain
 from gymforge.chain.commitments import SMITH_MECH, Reveal
 from gymforge.ep.loader import canonical_tar, load_dir, package_hash
 
@@ -89,6 +90,10 @@ async def watch(
     """
     if journal is not None and journal.exists():
         done |= set(journal.read_text(encoding="utf-8").split())
+        # Restarted: validators may not have read the last reveal yet, and the next one replaces it.
+        wait = journal.stat().st_mtime + poll_s - time.time()
+        if wait > 0:
+            await asyncio.sleep(min(poll_s, wait))
     while True:
         for ep_dir in sorted(p for p in envs.iterdir() if (p / "gymforge.toml").is_file()):
             ep_hash = package_hash(load_dir(ep_dir), wallet.hotkey.ss58_address).hex()
@@ -100,7 +105,7 @@ async def watch(
                 if journal is not None:
                     with journal.open("a", encoding="utf-8") as f:
                         f.write(ep_hash + "\n")
-            except ChainFailure as exc:  # most often the commit price, which falls again
-                log.warning("%s not submitted, retrying in %.0f s: %s", ep_dir.name, poll_s, exc)
+            except Exception as exc:  # the commit price, or no connection; other Smiths may share this process
+                log.warning("%s not submitted, retrying in %.0f s: %r", ep_dir.name, poll_s, exc)
             break
         await asyncio.sleep(poll_s)

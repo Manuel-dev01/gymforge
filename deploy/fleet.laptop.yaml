@@ -28,7 +28,7 @@ processes:
   breaker-1:
     run: >-
       gymforge breaker attacks --netuid {netuid} --network {network} --wallet gf_breaker1 --out public/claims
-      --base-url {base_url}/claims --pool public/validators/val1/validator_state.json
+      --base-url {base_url}/claims --pool public/validators/val1/validator_state.json --interval 1800
 
   metrics:
     run: gymforge metrics --netuid {netuid} --network {network} --out public/metrics.jsonl
