@@ -73,6 +73,7 @@ class Chain(Protocol):
     async def revealed_at(
         self, hotkey: str, mechid: int, ep_hash: str, commit_block: int, reveal_s: float
     ) -> float | None: ...
+    async def epoch(self) -> tuple[int, int] | None: ...
     async def set_weights(self, wallet: Any, mechid: int, weights: dict[int, float]) -> str: ...
     async def weights(self, mechid: int) -> dict[int, dict[int, float]]: ...
 
@@ -301,6 +302,11 @@ class SubtensorChain:
 
     async def publish(self, wallet: Any, reveal: cm.Reveal, mechid: int = cm.SMITH_MECH) -> int:
         return await self._commit(wallet, mechid, cm.URL_CHANNEL, cm.encode_reveal(reveal))
+
+    async def epoch(self) -> tuple[int, int] | None:
+        """First block of this epoch, and of the next one."""
+        status = await self._client.read("epoch_status", netuid=self.netuid)
+        return status["next_epoch_start_block"] - status["tempo"], status["next_epoch_start_block"]
 
     async def set_weights(self, wallet: Any, mechid: int, weights: dict[int, float]) -> str:
         """Submit weights; returns the extrinsic id. Waits out the rate limit."""

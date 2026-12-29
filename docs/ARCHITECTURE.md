@@ -44,7 +44,7 @@
 4. Judge break claims on fresh seeds.
 5. Decide novelty for all packages again, in commit order, since a break can turn a copy into a patch. Try each confirmed break on the packages committed after its claim.
 6. Re-test the accepted packages whose turn it is, if there is a model panel.
-7. Settle both pools, write the public state, and set weights if the last ones are 100 blocks old.
+7. Settle both pools, write the public state, and set weights once per epoch, in its last third.
 
 After 10 minutes a step starts nothing new; the rest of the queue waits for the next step. State is saved at the end of every step. A package that has no verdict yet, for example after a crash, is tested again. If a model or drand is unreachable, the package stays pending rather than being rejected.
 

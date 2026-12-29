@@ -393,6 +393,25 @@ def test_weights_are_not_sent_more_often_than_asked(net):
     asyncio.run(go())
 
 
+def test_weights_are_sent_once_per_epoch_near_its_end(net):
+    """Two commits in one epoch can be opened in the wrong order, and then the older weights count."""
+    async def go():
+        await net.submit("a", net.make("good"))
+        net.chain.epoch_blocks = 360
+        val = net.validator(weights_every=100)
+        sent = []
+        for block in range(3600, 3600 + 3 * 360, 25):
+            net.chain._block = block
+            before = len(val.weight_log)
+            await val.step()
+            if len(val.weight_log) > before:
+                sent.append(block)
+        assert [b // 360 for b in sent] == [10, 11, 12]
+        assert all(10 <= 360 - b % 360 <= 120 for b in sent)
+
+    asyncio.run(go())
+
+
 def test_a_failed_reveal_is_tried_again(net, monkeypatch, tmp_path):
     from gymforge.neurons import smith_miner
 

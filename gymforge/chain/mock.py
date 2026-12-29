@@ -20,6 +20,7 @@ class MockChain:
         self._neurons: list[str] = []
         self._history: dict[tuple[str, int, int], list[tuple[int, str]]] = {}
         self._weights: dict[int, dict[int, dict[int, float]]] = {0: {}, 1: {}}
+        self.epoch_blocks = 0  # no epochs
 
     async def __aenter__(self) -> "MockChain":
         return self
@@ -45,6 +46,12 @@ class MockChain:
 
     async def block(self) -> int:
         return self._block
+
+    async def epoch(self) -> tuple[int, int] | None:
+        if not self.epoch_blocks:
+            return None
+        start = self._block - self._block % self.epoch_blocks
+        return start, start + self.epoch_blocks
 
     async def block_time_of(self, block: int) -> float:
         return self._genesis + block * self._block_s

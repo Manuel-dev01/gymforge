@@ -54,6 +54,8 @@ MAX_FETCH_ATTEMPTS = 5
 LATE = "late_reveal"
 STEP_S = 600.0  # start nothing new after this long, so that weights are never far off
 MAX_HISTORY = 5_000  # points kept for the dashboard, about 70 days at one per epoch
+SHORT_EPOCH = 60  # blocks; local chains use epochs too short to aim for a part of one
+COMMIT_MARGIN = 10  # blocks a weight call may need to land in the epoch it was meant for
 MAX_WEIGHT_LOG = 64  # weight calls kept for auditors; far more than commit-reveal can hold back
 RETEST_EPOCHS = 64  # how long re-tests are kept for auditors
 OUTAGE = (drand.DrandUnavailable, SandboxError, PanelUnavailable)
@@ -612,6 +614,17 @@ class Validator:
                 t.drand_round = drand.evaluation_round(began, self.cfg["seeds"]["delay_s"])
         await self._parallel(self.retest, [(t,) for t in todo if t.drand_round])
 
+    async def _weights_due(self, mechid: int) -> bool:
+        """Once per epoch, in its last third. Commits are encrypted until the next epoch, and the chain may
+        open two of the same epoch in the wrong order: on 29 December 2026, testnet block 8769063 put
+        weights from before a break over the ones that paid the Breaker."""
+        last = self._last_set(mechid)
+        epoch = await self.chain.epoch() if self.weights_every else None
+        if epoch is None or epoch[1] - epoch[0] < SHORT_EPOCH:
+            return self._basis[0] >= last + self.weights_every
+        left = epoch[1] - await self.chain.block()
+        return last < epoch[0] and COMMIT_MARGIN <= left <= (epoch[1] - epoch[0]) // 3
+
     def _last_set(self, mechid: int) -> int:
         return max((e["block"] for e in self.weight_log if e["mechid"] == mechid), default=-self.weights_every)
 
@@ -630,14 +643,14 @@ class Validator:
         self.save(await self.chain.block())  # the results must survive a failed weight call
         if set_weights:
             for mechid, row in weights.items():
-                if row and self._basis[0] >= self._last_set(mechid) + self.weights_every:
+                if row and await self._weights_due(mechid):
                     extrinsic = await self.chain.set_weights(self.wallet, mechid, row)
                     block, now = self._basis
                     self.weight_log = [*self.weight_log, {
                         "mechid": mechid, "block": block, "time": now, "extrinsic": extrinsic,
                         "row": {str(u): w for u, w in sorted(row.items())},
                     }][-MAX_WEIGHT_LOG:]
-            self.save(await self.chain.block())
+                    self.save()
         return weights
 
     async def run(self, interval_s: float) -> None:
