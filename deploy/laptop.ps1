@@ -15,14 +15,6 @@ function Get-Runner {
     Get-CimInstance Win32_Process -Filter "ProcessId=$id" | Where-Object { $_.CommandLine -like "*laptop.ps1*run*" }
 }
 
-# WSL can stay offline, or stop answering, after the Wi-Fi drops, while Windows recovers.
-function Test-Online {
-    $probe = Start-Process wsl.exe -PassThru -WindowStyle Hidden -ArgumentList "-d $Distro --exec curl -s -o /dev/null -m 15 https://test.finney.opentensor.ai"
-    $null = $probe.Handle  # without this, ExitCode stays empty
-    if (-not $probe.WaitForExit(40000)) { $probe.Kill(); return $false }
-    $probe.ExitCode -eq 0
-}
-
 function Start-Neurons {
     $cmd = "source $Venv/bin/activate && exec python -m gymforge.cli up fleet.yaml"
     Start-Process wsl.exe -PassThru -WindowStyle Hidden -RedirectStandardError logs\up.log -RedirectStandardOutput logs\up.out.log `
@@ -65,7 +57,7 @@ switch ($Do) {
     "run" {
         Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
         $neurons = Start-Neurons; $publisher = Start-Publisher
-        $low = 0; $offline = 0; $probed = Get-Date
+        $low = 0; $started = Get-Date
         while (-not (Test-Path $stopFile)) {
             [void][W.K]::SetThreadExecutionState([uint32]2147483649)
             Start-Sleep 5
@@ -76,19 +68,23 @@ switch ($Do) {
                 "{0:s} stopped: {1:N0} MB memory and {2:N1} GB disk free" -f (Get-Date), $mem, $disk | Add-Content logs\laptop.log
                 New-Item -ItemType File -Force $stopFile | Out-Null
             }
-            if (((Get-Date) - $probed).TotalSeconds -ge 120) {
-                if (Test-Online) { $offline = 0 } else { $offline++ }
-                if ($offline -ge 3) {
-                    curl.exe -s -o NUL -m 15 https://test.finney.opentensor.ai
-                    if ($LASTEXITCODE -eq 0) {  # Windows is online, so it isn't the internet
-                        "{0:s} $Distro was offline, restarting it" -f (Get-Date) | Add-Content logs\laptop.log
-                        wsl.exe --terminate $Distro | Out-Null
-                        [void]$neurons.WaitForExit(20000); $offline = 0
-                    }
+            # WSL can stay offline, or stop answering, after the Wi-Fi drops while Windows recovers. Then the
+            # metrics, due every 10 minutes, stop. Don't ask WSL itself: extra wsl.exe calls restarted Ubuntu.
+            $seen = @($started, (Get-Item public\metrics.jsonl -ErrorAction SilentlyContinue).LastWriteTime) | Sort-Object | Select-Object -Last 1
+            if (((Get-Date) - $seen).TotalMinutes -gt 25) {
+                curl.exe -s -o NUL -m 15 https://test.finney.opentensor.ai
+                if ($LASTEXITCODE -eq 0) {  # Windows is online, so it isn't the internet
+                    "{0:s} no metrics since {1:s}, restarting $Distro" -f (Get-Date), $seen | Add-Content logs\laptop.log
+                    wsl.exe --terminate $Distro | Out-Null
+                    [void]$neurons.WaitForExit(20000)
                 }
-                $probed = Get-Date
+                $started = Get-Date
             }
-            if ($neurons.HasExited) { Start-Sleep 30; $neurons = Start-Neurons }
+            if ($neurons.HasExited) {
+                "{0:s} the neurons stopped, exit {1}; starting them again" -f (Get-Date), $neurons.ExitCode | Add-Content logs\laptop.log
+                Copy-Item logs\up.log logs\up.last.log
+                Start-Sleep 30; $neurons = Start-Neurons; $started = Get-Date
+            }
             if ($publisher.HasExited) { Start-Sleep 30; $publisher = Start-Publisher }
         }
         # The supervisor stops its own processes when it is asked politely.

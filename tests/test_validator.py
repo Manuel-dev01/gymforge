@@ -278,6 +278,26 @@ def test_a_restarted_smith_does_not_pay_twice(net, tmp_path, monkeypatch):
     assert [run(), run(), later(), later()] == [1, 1, 2, 2]
 
 
+def test_a_restart_in_the_middle_of_a_step_keeps_its_verdicts(net, monkeypatch):
+    async def go():
+        await net.submit("a", net.make("one"))
+        await net.submit("b", net.make("two"))
+        val = net.validator()
+
+        def no_connection():
+            raise ConnectionError("could not connect to any endpoint")
+
+        monkeypatch.setattr(val, "rank", no_connection)  # both are assessed, then the step dies
+        with pytest.raises(ConnectionError):
+            await val.step()
+        again = net.validator()
+        assert len(net.calls) == 2 and all(r.sound for r in again.records.values())
+        await again.step()
+        assert len(net.calls) == 2 and {r.status for r in again.records.values()} == {"accepted"}
+
+    asyncio.run(go())
+
+
 def test_a_smith_without_connection_does_not_stop_the_others(net, tmp_path, monkeypatch):
     from gymforge.neurons import smith_miner
 

@@ -135,6 +135,7 @@ class Validator:
         self._prints: dict[str, Fingerprint] = {}
         self._dirty = True  # novelty has to be decided again
         self.weight_log: list[dict[str, Any]] = []
+        self._saved_at = 0  # block of the last finished step
         self._basis = (0, 0.0)  # block and chain time that the current weights are as of
         self.history: list[dict[str, Any]] = []
         self._load()
@@ -155,6 +156,7 @@ class Validator:
             self.records = {r["ep_hash"]: EPRecord(**r) for r in raw["eps"]}
             self.breaks = {b["claim_hash"]: BreakRecord(**b) for b in raw.get("breaks", [])}
             self.retests = {t.key: t for t in (Retest(**r) for r in raw.get("retests", []))}
+            self._saved_at = raw["block"]
             self.history = raw.get("history", [])
             self.weight_log = raw.get("weight_log", [])
 
@@ -163,10 +165,11 @@ class Validator:
         tmp.write_text(text, encoding="utf-8")
         os.replace(tmp, path)
 
-    def save(self, block: int) -> None:
+    def save(self, block: int | None = None) -> None:
+        self._saved_at = self._saved_at if block is None else block
         state = {
             "netuid": self.chain.netuid,
-            "block": block,
+            "block": self._saved_at,
             "validator": self.wallet.hotkey.ss58_address,
             "config_version": self.cfg["config_version"],
             "config_digest": config_digest(self.cfg),
@@ -577,6 +580,7 @@ class Validator:
                     return
                 try:
                     await asyncio.to_thread(work, *job)
+                    self.save()  # a restart must not cost the whole step
                 except OUTAGE as exc:
                     # Our fault, not the Smith's: stay pending, and don't hold up the others.
                     log.warning("no verdict on %s, retrying next step: %s", job[0].ep_hash[:12], exc)

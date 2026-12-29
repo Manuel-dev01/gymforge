@@ -11,7 +11,9 @@ import typer
 if TYPE_CHECKING:
     from gymforge.assay.report import AssayReport
 
-app = typer.Typer(help="Build, check and audit verifiable RL environments.", no_args_is_help=True)
+# Rich never finishes printing the SDK's error for a lost connection, whose causes form a circle, and
+# takes 10 MB a second while it tries. Without it the neuron exits and is started again.
+app = typer.Typer(help="Build, check and audit verifiable RL environments.", no_args_is_help=True, pretty_exceptions_enable=False)
 
 @app.callback()
 def _start() -> None:
