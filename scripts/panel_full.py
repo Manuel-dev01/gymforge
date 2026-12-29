@@ -17,6 +17,7 @@ import json
 import random
 import sys
 import threading
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -33,6 +34,7 @@ from gymforge.panel.client import Completion, HttpPanel, PanelUnavailable, load_
 from gymforge.sandbox.runner import get_runner  # noqa: E402
 
 TRIES = 3
+NEVER_SENT = ("ConnectError", "ConnectTimeout", "PoolTimeout")
 RATE_LIMITED = 10  # more tries when the provider says "later": those cost nothing
 
 
@@ -43,6 +45,7 @@ class CappedPanel(HttpPanel):
         super().__init__(*args, max_attempts=1, **kwargs)
         self.max_usd, self.spent, self.held = max_usd, 0.0, 0.0
         self.stopped = ""
+        self.errors: Counter[str] = Counter()
         self._money = threading.Lock()
 
     def worst(self, model, prompt: str) -> float:
@@ -67,7 +70,8 @@ class CappedPanel(HttpPanel):
                 if c.status != "transport_error":
                     self.spent += model.cost(c.usage)
                     return c
-                if not c.error.startswith("HTTP 4"):  # may have been billed all the same
+                self.errors[c.error] += 1
+                if not c.error.startswith("HTTP 4") and c.error not in NEVER_SENT:  # may have been billed all the same
                     self.spent += worst
                 if not c.retryable:
                     self.stopped = self.stopped or f"{model.id}: {c.error}"
@@ -132,7 +136,7 @@ def main(a: argparse.Namespace, panel: CappedPanel | None = None, runner=None) -
         out = report(path, a2, t, a3, official, {k: b["usage"]["completion_tokens"] for k, b in bodies.items()})
         (a.out / f"{Path(path).name}.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
         sys.stdout.flush()
-    print(f"\nspent at most ${panel.spent:.3f} of ${a.max_usd:g}")
+    print(f"\nspent at most ${panel.spent:.3f} of ${a.max_usd:g}; failed calls: {dict(panel.errors) or 'none'}")
     return code
 
 
