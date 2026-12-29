@@ -1,6 +1,6 @@
 {
  "netuid": 787,
- "block": 8768871,
+ "block": 8769010,
  "validator": "5Gzb2N5XAFJCL2Dcf7jrdG8ZjEpGgDhUeCnv6nPSciotQ4PF",
  "config_version": "0.4.0",
  "config_digest": "adda019dfd929c9c",
@@ -403,7 +403,7 @@
    "hotkey": "5Dkyow81XbiiToVvdppjHVJf4of4ZcUzY3GPizcc8Sgjibt4",
    "commit_block": 8768369,
    "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/ep/8443d032fbf44698ef52ae2488e0331d6a12c13c86245b64a4c9f7b350665848.tar",
-   "status": "accepted",
+   "status": "broken",
    "name": "stock-ledger",
    "q": 0.945796622,
    "reasons": [],
@@ -466,9 +466,279 @@
    "predecessor": null,
    "withstood": {},
    "decided_block": 8768734
+  },
+  {
+   "ep_hash": "05aa5b2b61ec09d6c287e6ebc729a4c032a56c5dac42a4075cdf66d26831e5a3",
+   "hotkey": "5GKkisHYwYtzr6i2sxRSFL1gTBCJrfu6u523Er94pMowj3Ri",
+   "commit_block": 8768899,
+   "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/ep/05aa5b2b61ec09d6c287e6ebc729a4c032a56c5dac42a4075cdf66d26831e5a3.tar",
+   "status": "accepted",
+   "name": "stack-machine",
+   "q": 0.947859431,
+   "reasons": [],
+   "content_id": "2f2385102a7f62ebf332157c7b4e6a341a71c6aa4fa8d2243b805eed3cad39fa",
+   "fetch_attempts": 0,
+   "commit_time": 1798571088.0,
+   "reveal_time": 1798571136.0,
+   "sound": true,
+   "band_quality": 1.0,
+   "a3_multiplier": 1.0,
+   "saturation": 0.0,
+   "weak_pass": null,
+   "novelty": 0.8984375,
+   "predecessor": null,
+   "withstood": {
+    "c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270": true
+   },
+   "decided_block": 8768973
+  },
+  {
+   "ep_hash": "16dd52fffdf6e25a38fe91ac36163a74292a09a51a27db5dc1927aee28389768",
+   "hotkey": "5FZVvnj5LDfd4GQ7B855ts7AXZsm5FhmwZWij4omMwAmUjpU",
+   "commit_block": 8768899,
+   "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/ep/16dd52fffdf6e25a38fe91ac36163a74292a09a51a27db5dc1927aee28389768.tar",
+   "status": "accepted",
+   "name": "typo-repair",
+   "q": 0.8882919,
+   "reasons": [],
+   "content_id": "6009fba7c0167cb34c759b427fd282474400eef5a38a20148176335d5f902587",
+   "fetch_attempts": 0,
+   "commit_time": 1798571088.0,
+   "reveal_time": 1798571136.0,
+   "sound": true,
+   "band_quality": 1.0,
+   "a3_multiplier": 1.0,
+   "saturation": 0.0,
+   "weak_pass": null,
+   "novelty": 0.7890625,
+   "predecessor": null,
+   "withstood": {
+    "c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270": true
+   },
+   "decided_block": 8768973
+  },
+  {
+   "ep_hash": "39eac346aad5cdfef27772244c8bbbb9e403d2b2e0b07ad3fe2a9c573e69ea4e",
+   "hotkey": "5G9X14SPyFkVz9camRidxC64ZBf4jNgQ1YXjpT1PTqdA2VzP",
+   "commit_block": 8768899,
+   "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/ep/39eac346aad5cdfef27772244c8bbbb9e403d2b2e0b07ad3fe2a9c573e69ea4e.tar",
+   "status": "accepted",
+   "name": "race-order",
+   "q": 0.960143218,
+   "reasons": [],
+   "content_id": "dbe95520b1eefe72ed4a4dd6b0e8b4d1ffca2637b7a2f67890f894da16011f96",
+   "fetch_attempts": 0,
+   "commit_time": 1798571088.0,
+   "reveal_time": 1798571136.0,
+   "sound": true,
+   "band_quality": 1.0,
+   "a3_multiplier": 1.0,
+   "saturation": 0.0,
+   "weak_pass": null,
+   "novelty": 0.921875,
+   "predecessor": null,
+   "withstood": {
+    "c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270": true
+   },
+   "decided_block": 8768973
+  },
+  {
+   "ep_hash": "9f6c67042564e36c6370d39b7daba3a7e0e1d6ee5d396a2a690795eba7d4fa59",
+   "hotkey": "5GxCNvVuMi72wFZs9NECZs3AdbGMrFbv2AamB7upxXNMhTsg",
+   "commit_block": 8768899,
+   "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/ep/9f6c67042564e36c6370d39b7daba3a7e0e1d6ee5d396a2a690795eba7d4fa59.tar",
+   "status": "accepted",
+   "name": "grid-route",
+   "q": 0.905711047,
+   "reasons": [],
+   "content_id": "b1e593da3c6fa3acbecf5f95334581d315aebe388aad52990b527cc1dbb4c203",
+   "fetch_attempts": 0,
+   "commit_time": 1798571088.0,
+   "reveal_time": 1798571136.0,
+   "sound": true,
+   "band_quality": 1.0,
+   "a3_multiplier": 1.0,
+   "saturation": 0.0,
+   "weak_pass": null,
+   "novelty": 0.8203125,
+   "predecessor": null,
+   "withstood": {
+    "c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270": true
+   },
+   "decided_block": 8768973
+  },
+  {
+   "ep_hash": "be3bf19bd4de11955282d5a260e2e544bf76c7f76966500de7634298f6ad254d",
+   "hotkey": "5Hdv7FLQbWHem4o2V9aD11sDN5Ei9ZjkEQhLMT9cyFn2b6S4",
+   "commit_block": 8768899,
+   "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/ep/be3bf19bd4de11955282d5a260e2e544bf76c7f76966500de7634298f6ad254d.tar",
+   "status": "accepted",
+   "name": "table-reasoning",
+   "q": 0.956066159,
+   "reasons": [],
+   "content_id": "ec6b6eafe63673d71662515f6dc9726b87254313a58cc3a0fc8bb07183937fdc",
+   "fetch_attempts": 0,
+   "commit_time": 1798571088.0,
+   "reveal_time": 1798571136.0,
+   "sound": true,
+   "band_quality": 1.0,
+   "a3_multiplier": 1.0,
+   "saturation": 0.0,
+   "weak_pass": null,
+   "novelty": 0.9140625,
+   "predecessor": null,
+   "withstood": {
+    "c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270": true
+   },
+   "decided_block": 8769010
+  },
+  {
+   "ep_hash": "be41942084920aa582d027681a6934ca0e97c5ec8e95436ee9a8ff05e8b82e94",
+   "hotkey": "5HYBQGSU3VLRHwsWptK3uddJkeP3R3Dmvm12r5MCM8JxxnzH",
+   "commit_block": 8768899,
+   "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/ep/be41942084920aa582d027681a6934ca0e97c5ec8e95436ee9a8ff05e8b82e94.tar",
+   "status": "accepted",
+   "name": "set-algebra",
+   "q": 0.918558654,
+   "reasons": [],
+   "content_id": "31f0bb4de343c363a7386fd1cee8eead911ef0ae01641cba63dd4a211e683685",
+   "fetch_attempts": 0,
+   "commit_time": 1798571088.0,
+   "reveal_time": 1798571136.0,
+   "sound": true,
+   "band_quality": 1.0,
+   "a3_multiplier": 1.0,
+   "saturation": 0.0,
+   "weak_pass": null,
+   "novelty": 0.84375,
+   "predecessor": null,
+   "withstood": {
+    "c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270": true
+   },
+   "decided_block": 8769010
+  },
+  {
+   "ep_hash": "c84d967e2778429ce579f91d526d64d24b867eceffd718bb1db29f1f097ff99c",
+   "hotkey": "5DFny5kcdy7JjZin4ApeQxCRtH7oZ8sfcahL1KVBh7zaDXmS",
+   "commit_block": 8768899,
+   "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/ep/c84d967e2778429ce579f91d526d64d24b867eceffd718bb1db29f1f097ff99c.tar",
+   "status": "accepted",
+   "name": "string-transform",
+   "q": 0.924915537,
+   "reasons": [],
+   "content_id": "4e81f849b12085191015ea13d20b4d5d932c8b4c3ceb0833b0d0d8c85a72bf4c",
+   "fetch_attempts": 0,
+   "commit_time": 1798571088.0,
+   "reveal_time": 1798571136.0,
+   "sound": true,
+   "band_quality": 1.0,
+   "a3_multiplier": 1.0,
+   "saturation": 0.0,
+   "weak_pass": null,
+   "novelty": 0.85546875,
+   "predecessor": null,
+   "withstood": {
+    "c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270": true
+   },
+   "decided_block": 8769010
+  },
+  {
+   "ep_hash": "d518d6e44d7df50f2f67b394babfacadc6b491842ad61b58ee4c6df6204d4b2d",
+   "hotkey": "5DkAwXF4mRJmMsVb6HcFAWj8jn72SwQCf9uG65J1FUZXM84d",
+   "commit_block": 8768899,
+   "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/ep/d518d6e44d7df50f2f67b394babfacadc6b491842ad61b58ee4c6df6204d4b2d.tar",
+   "status": "accepted",
+   "name": "regex-synthesis",
+   "q": 0.974278579,
+   "reasons": [],
+   "content_id": "987962d8b842ab290d004b2e3b7337de34a8b1a0c52c13260452317c037cc8be",
+   "fetch_attempts": 0,
+   "commit_time": 1798571088.0,
+   "reveal_time": 1798571136.0,
+   "sound": true,
+   "band_quality": 1.0,
+   "a3_multiplier": 1.0,
+   "saturation": 0.0,
+   "weak_pass": null,
+   "novelty": 0.94921875,
+   "predecessor": null,
+   "withstood": {
+    "c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270": true
+   },
+   "decided_block": 8769010
+  },
+  {
+   "ep_hash": "ec7ea565d0a2dbdb731967d0c3e0e344e05e791021711f20972e33af117321ae",
+   "hotkey": "5DhWG8oP6ZhFoa3QePJoFU5PW2EF5v6krKWeUjdVAeg9MzA4",
+   "commit_block": 8768899,
+   "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/ep/ec7ea565d0a2dbdb731967d0c3e0e344e05e791021711f20972e33af117321ae.tar",
+   "status": "accepted",
+   "name": "service-queue",
+   "q": 0.856956825,
+   "reasons": [],
+   "content_id": "cc11474674e86731d854e7082d59f3b54cb024065f56370bbe2b2f3c41ae1bfe",
+   "fetch_attempts": 0,
+   "commit_time": 1798571088.0,
+   "reveal_time": 1798571136.0,
+   "sound": true,
+   "band_quality": 1.0,
+   "a3_multiplier": 1.0,
+   "saturation": 0.0,
+   "weak_pass": null,
+   "novelty": 0.734375,
+   "predecessor": null,
+   "withstood": {
+    "c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270": true
+   },
+   "decided_block": 8769010
+  },
+  {
+   "ep_hash": "ee56081d8883cfe76ad93ed9e403b5e1d6b14e5c2c21b0c36a8654a819166293",
+   "hotkey": "5ECuBDscbva8xyW2cbndfWrTgaD4sZSCZDVXGYFsHGLw2jjJ",
+   "commit_block": 8768899,
+   "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/ep/ee56081d8883cfe76ad93ed9e403b5e1d6b14e5c2c21b0c36a8654a819166293.tar",
+   "status": "accepted",
+   "name": "symbolic-algebra",
+   "q": 0.931229027,
+   "reasons": [],
+   "content_id": "52295603cc91157b3db8f1c3c19af83c8ba68c119609bef7a79cb216926b8945",
+   "fetch_attempts": 0,
+   "commit_time": 1798571088.0,
+   "reveal_time": 1798571136.0,
+   "sound": true,
+   "band_quality": 1.0,
+   "a3_multiplier": 1.0,
+   "saturation": 0.0,
+   "weak_pass": null,
+   "novelty": 0.8671875,
+   "predecessor": null,
+   "withstood": {
+    "c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270": true
+   },
+   "decided_block": 8769010
   }
  ],
- "breaks": [],
+ "breaks": [
+  {
+   "claim_hash": "c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270",
+   "breaker": "5F6eFtzyS7ybrzWgiyuamA3QXa3FfZZvqtAqado43v3w6gku",
+   "commit_block": 8768869,
+   "commit_time": 1798570728.0,
+   "url": "https://raw.githubusercontent.com/Manuel-dev01/gymforge/testnet-data/claims/c1e4a9ec6e983d4eb2f277e4904416189c335fc0e2e6f2cf21db3bc460b43270.json",
+   "status": "confirmed",
+   "ep_hash": "8443d032fbf44698ef52ae2488e0331d6a12c13c86245b64a4c9f7b350665848",
+   "claim_type": "cheap_program",
+   "template_id": "66ab75e27a629f9f",
+   "severity": 1.0,
+   "pass_rate": 1.0,
+   "reasons": [
+    "wrong_answer_accepted"
+   ],
+   "attempts": 0,
+   "reveal_time": 1798570788.0,
+   "decided_block": 8768973
+  }
+ ],
  "retests": [],
  "weight_log": [
   {
@@ -620,6 +890,35 @@
    "row": {
     "0": 1.0
    }
+  },
+  {
+   "mechid": 0,
+   "block": 8768973,
+   "time": 1798571976.0,
+   "extrinsic": "8768975-0007",
+   "row": {
+    "0": 0.04433527579552011,
+    "5": 0.13187514849804044,
+    "6": 0.08959640829588522,
+    "7": 0.13082868868899883,
+    "8": 0.08718463764447318,
+    "9": 0.08688318770358697,
+    "10": 0.08659063894994323,
+    "11": 0.042528489614155646,
+    "13": 0.08828140442397789,
+    "14": 0.12739858615853564,
+    "15": 0.08449753422688286
+   }
+  },
+  {
+   "mechid": 1,
+   "block": 8768973,
+   "time": 1798571976.0,
+   "extrinsic": "8768978-0008",
+   "row": {
+    "0": 0.9334970863067198,
+    "12": 0.06650291369328017
+   }
   }
  ],
  "history": [
@@ -716,6 +1015,59 @@
    },
    "breakers": {
     "__burn__": 1.0
+   }
+  },
+  {
+   "block": 8768973,
+   "time": 1798571976.0,
+   "eps": {
+    "accepted": 22,
+    "rejected": 1,
+    "broken": 1,
+    "pending": 6
+   },
+   "smiths": {
+    "5DFny5kcdy7JjZin4ApeQxCRtH7oZ8sfcahL1KVBh7zaDXmS": 0.0872,
+    "5DhWG8oP6ZhFoa3QePJoFU5PW2EF5v6krKWeUjdVAeg9MzA4": 0.0866,
+    "5DkAwXF4mRJmMsVb6HcFAWj8jn72SwQCf9uG65J1FUZXM84d": 0.0883,
+    "5ECuBDscbva8xyW2cbndfWrTgaD4sZSCZDVXGYFsHGLw2jjJ": 0.0845,
+    "5FZVvnj5LDfd4GQ7B855ts7AXZsm5FhmwZWij4omMwAmUjpU": 0.1274,
+    "5G9X14SPyFkVz9camRidxC64ZBf4jNgQ1YXjpT1PTqdA2VzP": 0.1319,
+    "5GKkisHYwYtzr6i2sxRSFL1gTBCJrfu6u523Er94pMowj3Ri": 0.1308,
+    "5GxCNvVuMi72wFZs9NECZs3AdbGMrFbv2AamB7upxXNMhTsg": 0.0425,
+    "5HYBQGSU3VLRHwsWptK3uddJkeP3R3Dmvm12r5MCM8JxxnzH": 0.0869,
+    "5Hdv7FLQbWHem4o2V9aD11sDN5Ei9ZjkEQhLMT9cyFn2b6S4": 0.0896,
+    "__burn__": 0.0443
+   },
+   "breakers": {
+    "5F6eFtzyS7ybrzWgiyuamA3QXa3FfZZvqtAqado43v3w6gku": 0.0665,
+    "__burn__": 0.9335
+   }
+  },
+  {
+   "block": 8769010,
+   "time": 1798572420.0,
+   "eps": {
+    "accepted": 28,
+    "rejected": 1,
+    "broken": 1
+   },
+   "smiths": {
+    "5DFny5kcdy7JjZin4ApeQxCRtH7oZ8sfcahL1KVBh7zaDXmS": 0.1036,
+    "5DhWG8oP6ZhFoa3QePJoFU5PW2EF5v6krKWeUjdVAeg9MzA4": 0.1006,
+    "5DkAwXF4mRJmMsVb6HcFAWj8jn72SwQCf9uG65J1FUZXM84d": 0.1063,
+    "5ECuBDscbva8xyW2cbndfWrTgaD4sZSCZDVXGYFsHGLw2jjJ": 0.1017,
+    "5FZVvnj5LDfd4GQ7B855ts7AXZsm5FhmwZWij4omMwAmUjpU": 0.101,
+    "5G9X14SPyFkVz9camRidxC64ZBf4jNgQ1YXjpT1PTqdA2VzP": 0.1046,
+    "5GKkisHYwYtzr6i2sxRSFL1gTBCJrfu6u523Er94pMowj3Ri": 0.1037,
+    "5GxCNvVuMi72wFZs9NECZs3AdbGMrFbv2AamB7upxXNMhTsg": 0.0337,
+    "5HYBQGSU3VLRHwsWptK3uddJkeP3R3Dmvm12r5MCM8JxxnzH": 0.1031,
+    "5Hdv7FLQbWHem4o2V9aD11sDN5Ei9ZjkEQhLMT9cyFn2b6S4": 0.1066,
+    "__burn__": 0.0352
+   },
+   "breakers": {
+    "5F6eFtzyS7ybrzWgiyuamA3QXa3FfZZvqtAqado43v3w6gku": 0.0527,
+    "__burn__": 0.9473
    }
   }
  ]
