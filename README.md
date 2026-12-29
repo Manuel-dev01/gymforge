@@ -4,7 +4,7 @@
 
 *Miners build the gyms. Breakers try to cheat them. Only what survives gets paid.*
 
-> Hackathon build, 2026 Bittensor Global Hackathon, Track 1. Everything here was written during the hackathon. **Testnet NetUID: 787**, registered on 25 December 2026 at block 8741403. Three validators, ten miners and a Breaker joined on 29 December. Everything measured below comes from local chains and simulations unless it says otherwise.
+> Hackathon build, 2026 Bittensor Global Hackathon, Track 1. Everything here was written during the hackathon. **Testnet NetUID: 787**, registered on 25 December 2026 at block 8741403. Three validators, ten miners and a Breaker joined on 29 December. In the first round all three validators gave the same nine packages the same scores, rejected a tenth that was revealed too late, and the nine miners were paid at block 8767616. Everything measured below comes from local chains and simulations unless it says otherwise.
 
 ## The problem
 
