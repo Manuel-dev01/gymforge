@@ -58,3 +58,10 @@ def test_a_run_reports_and_resumes_from_its_cache(tmp_path, monkeypatch, capsys)
     text = capsys.readouterr().out
     assert "A2 FAIL" in text and "spent at most" in text and (tmp_path / "arithmetic-chains.json").exists()
     assert pf.main(args, panel(full, 0.0001), FakeRunner()) == 0  # everything is cached, nothing to pay
+
+
+def test_rate_limits_are_waited_out():
+    left = [1] * 6
+    p = panel(lambda r: httpx.Response(429) if left and left.pop() else full(r), 1.0, concurrency=1)
+    out = p.complete_many([(p.config.models[0], "a")])
+    assert out[0].status == "ok" and not left and p.held == pytest.approx(0)

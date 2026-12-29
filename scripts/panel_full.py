@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import random
 import sys
 import threading
 from dataclasses import replace
@@ -32,6 +33,7 @@ from gymforge.panel.client import Completion, HttpPanel, PanelUnavailable, load_
 from gymforge.sandbox.runner import get_runner  # noqa: E402
 
 TRIES = 3
+RATE_LIMITED = 10  # more tries when the provider says "later": those cost nothing
 
 
 class CappedPanel(HttpPanel):
@@ -51,7 +53,8 @@ class CappedPanel(HttpPanel):
 
     def _complete(self, model, prompt: str) -> Completion:
         worst = self.worst(model, prompt)
-        for attempt in range(TRIES):
+        attempt = 0
+        for turn in range(TRIES + RATE_LIMITED):
             with self._money:
                 if not self.stopped and self.spent + self.held + worst > self.max_usd:
                     self.stopped = f"spending limit (${self.spent:.2f} spent)"
@@ -69,7 +72,10 @@ class CappedPanel(HttpPanel):
                 if not c.retryable:
                     self.stopped = self.stopped or f"{model.id}: {c.error}"
                     return c
-            self._sleep(5 * (attempt + 1))
+            attempt += c.error != "HTTP 429"
+            if attempt >= TRIES:
+                break
+            self._sleep(min(60, 5 * (turn + 1)) * random.uniform(0.7, 1.3))
         return c
 
 
