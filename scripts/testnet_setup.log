@@ -749,3 +749,7 @@ collateral_drain_ratio  netuid 787
 [2026-12-29T14:24:53Z] testnet_fleet: sent 0.0758 TAO to smith8
 [2026-12-29T14:25:29Z] testnet_fleet: sent 0.0758 TAO to smith9
 [2026-12-29T14:26:21Z] testnet_fleet: sent 0.1208 TAO to smith10
+[2026-12-29T17:15:17Z] testnet_fleet: sent 0.1 TAO to breaker1
+[2026-12-29T17:16:39Z] testnet_fleet: created gf_attacker
+[2026-12-29T17:17:16Z] testnet_fleet: sent 0.1 TAO to gf_attacker
+[2026-12-29T17:18:31Z] testnet_fleet: gf_attacker is uid 16, has 0.0983 TAO left
