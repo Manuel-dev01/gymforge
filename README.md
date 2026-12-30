@@ -4,7 +4,7 @@
 
 *Miners build the gyms. Breakers try to cheat them. Only what survives gets paid.*
 
-> Hackathon build, 2026 Bittensor Global Hackathon, Track 1. Everything here was written during the hackathon. **Testnet NetUID: 787**, registered on 25 December 2026 at block 8741403. Three validators, ten miners and a Breaker joined on 29 December. In the first round all three validators gave the same nine packages the same scores, rejected a tenth that was revealed too late, and the nine miners were paid at block 8767616. Everything measured below comes from local chains and simulations unless it says otherwise.
+> Hackathon build, 2026 Bittensor Global Hackathon, Track 1. Everything here was written during the hackathon. **Testnet NetUID: 787**, registered on 25 December 2026 at block 8741403. Three validators, ten miners and a Breaker joined on 29 December. In the first round all three validators gave the same nine packages the same scores, rejected a tenth that was revealed too late, and the nine miners were paid at block 8767616. [Watch it live](https://gymforge.boxd.sh). Everything measured below comes from local chains and simulations unless it says otherwise.
 
 ## The problem
 
@@ -112,6 +112,7 @@ What this does and doesn't show: the sandbox, the Assay and the random beacon ar
 - [Threat model](docs/THREAT_MODEL.md): each attack, its defence, and the evidence
 - [Economics](docs/ECONOMICS.md): prices, break-even points, and possible revenue
 - [Architecture](docs/ARCHITECTURE.md): parts and data flow
+- [Attacks on the testnet](docs/ATTACKS_TESTNET.md): six attacks on our own live subnet, and how to audit the verdicts
 - [A bounty on the testnet](docs/BOUNTY_TESTNET.md): one bounty from posting to payout, with every transaction
 - [The panel on real models](docs/PANEL_FULL.md): five models on three environments. Before that, a [first check](docs/PANEL_TRIAL.md) with two models on six
 

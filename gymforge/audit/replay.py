@@ -590,7 +590,7 @@ class Auditor:
         if self.out.netuid != self.chain.netuid:
             raise AuditError(f"the state belongs to netuid {self.out.netuid}")
         cfg = self._config(digest)
-        self.names = {r.ep_hash: r.name for r in records}
+        self.names = {r.ep_hash: r.name or "unopened package" for r in records}
         now = await self.chain.block()
         epoch = cfg["score"]["epoch_blocks"]
         if now - self.out.block > STALE_EPOCHS * epoch:

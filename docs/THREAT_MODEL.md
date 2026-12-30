@@ -2,7 +2,7 @@
 
 What an attacker might try, what stops it, and how we know. "Gauntlet" means the recorded run of [`scripts/gauntlet.py`](../scripts/gauntlet.py): 10 honest Smiths with 30 environments against attackers 1 to 7. The [dashboard](../dashboard) shows it.
 
-**How far the evidence goes.** The gauntlet used the real sandbox, tests and random beacon, but an in-memory chain, and solver programs in place of language models. Attacker 8 ran on a real local subtensor. On the public testnet, one attack has run so far: we planted [a flawed environment](../adversaries/anagram_checker), which all three validators accepted. A Breaker proved the hole on chain, all three confirmed it, and the environment never earned anything. We wrote the attack that the Breaker used. The changes marked *new* below came after the first of two recordings; the gauntlet doesn't include those attacks.
+**How far the evidence goes.** The gauntlet used the real sandbox, tests and random beacon, but an in-memory chain, and solver programs in place of language models. Attacker 8 ran on a real local subtensor. On the public testnet we ran [six attacks](ATTACKS_TESTNET.md): five were refused, and one flawed environment was accepted, then broken by a Breaker, and never paid. The changes marked *new* below came after the first of two recordings; the gauntlet doesn't include those attacks.
 
 **Result.** No honest environment was rejected. Our target was that honest miners keep 95% of the emission paid out.
 

@@ -334,6 +334,16 @@ def test_a_late_reveal_must_be_rejected_and_only_a_late_one(net):
     assert "break:differs" in failures(check(net))
 
 
+def test_a_package_without_a_name_is_not_called_a_break_claim(net):
+    async def unknown(*args):
+        return None
+
+    net.chain.revealed_at = unknown
+    edit(net, lambda raw: ep(raw, net.ids["good"]).update(name=""))
+    where = {str(f) for f in check(net).findings if f.code == "reveal:unverified" and net.ids["good"][:12] in str(f)}
+    assert where and all("unopened package" in w for w in where)
+
+
 def test_accepting_a_late_reveal(net):
     revealed = net.chain.revealed_at
 
