@@ -71,7 +71,7 @@ Bittensor emission follows demand for the subnet's token, so a subnet needs a pr
 
 | Source | Status |
 |---|---|
-| **Patron bounties**: a buyer locks TAO for an environment with a given skill and score. The Smith gets 95%, the treasury 5%, meant for buying back the subnet token | Contract built and tested; not deployed. No buyback code yet |
+| **Patron bounties**: a buyer locks TAO for an environment with a given skill and score. The Smith gets 95%, the treasury 5%, meant for buying back the subnet token | On the EVM testnet, with [one demonstration bounty paid](BOUNTY_TESTNET.md). No buyback code yet |
 | **Early or exclusive access**: buyers get environments before they are public | Idea |
 | **Sealed exams**: fresh tasks for subnets and labs that compare models, revealed after the deadline | The dataset export already makes a sealed split. No service yet |
 

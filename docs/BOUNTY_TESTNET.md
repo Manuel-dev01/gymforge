@@ -28,7 +28,7 @@ On 30 December 2026 one bounty ran from start to finish on the Bittensor EVM tes
 
 Before the package was judged, `gymforge bounty check` refused to approve a vote at all three validators. Afterwards it approved: right skill tag, high enough score, newer than the bounty, and a payout address signed by the hotkey that had committed the package.
 
-The validators ran without the language model panel, so the score covers cheating tests and novelty, not measured difficulty. Voting isn't automatic: a person ran the check and sent each vote.
+The validators ran without the language model panel, so the score covers cheating tests and novelty, not measured difficulty. Voting isn't automatic: somebody has to run the check and send each vote.
 
 ## Check it yourself
 
