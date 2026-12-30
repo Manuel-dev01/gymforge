@@ -18,3 +18,4 @@ node_modules/
 /public/
 /metrics.jsonl
 /validator-state/
+experiments/semantic_novelty/prompts.json
