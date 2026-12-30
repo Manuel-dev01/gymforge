@@ -7,6 +7,7 @@ reports and fingerprints. Works from file://, so there is no server to run.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -106,9 +107,12 @@ def collect(state: Path, code_sim_zero: float = 0.8) -> dict[str, Any]:
     }
 
 
-def write(state: Path, out: Path, code_sim_zero: float = 0.8) -> Path:
+def write(state: Path, out: Path, code_sim_zero: float = 0.8, note: str = "") -> Path:
+    """``note`` is shown at the top, with links to the code and to validators/ next to the page."""
     out.mkdir(parents=True, exist_ok=True)
-    data = json.dumps(collect(state, code_sim_zero), separators=(",", ":"))
-    (out / "data.js").write_text(f"window.GYMFORGE={data};\n", encoding="utf-8", newline="\n")
+    data = json.dumps(collect(state, code_sim_zero) | ({"note": note} if note else {}), separators=(",", ":"))
+    tmp = out / "data.js.tmp"  # somebody may be loading the page
+    tmp.write_text(f"window.GYMFORGE={data};\n", encoding="utf-8", newline="\n")
+    os.replace(tmp, out / "data.js")
     shutil.copyfile(PAGE, out / "index.html")
     return out / "index.html"

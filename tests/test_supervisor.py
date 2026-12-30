@@ -131,7 +131,7 @@ def test_metrics_survive_an_outage_and_a_torn_line(tmp_path):
     assert load(out) == [{"block": 1}, {"block": 3}]
 
 
-@pytest.mark.parametrize("file", ["fleet.example.yaml", "fleet.laptop.yaml"])
+@pytest.mark.parametrize("file", ["fleet.example.yaml", "fleet.laptop.yaml", "fleet.server.yaml"])
 def test_the_example_fleet_is_valid_and_every_smith_has_work(request, tmp_path, file):
     root = request.config.rootpath
     fleet = s.load_fleet(root / "deploy" / file)
@@ -149,7 +149,7 @@ def test_the_example_fleet_is_valid_and_every_smith_has_work(request, tmp_path, 
             assert (tmp_path / folder).is_dir() and p.command[p.command.index("--wallet") + 1] == f"gf_{folder}"
 
 
-@pytest.mark.parametrize("file", ["fleet.example.yaml", "fleet.laptop.yaml"])
+@pytest.mark.parametrize("file", ["fleet.example.yaml", "fleet.laptop.yaml", "fleet.server.yaml"])
 def test_every_example_command_parses(request, file):
     """Options in the fleet file must exist, or the fleet dies on testnet at three in the morning."""
     import typer

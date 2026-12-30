@@ -53,3 +53,25 @@ def test_map_puts_copies_together_and_is_deterministic():
     others = gaps[np.triu_indices(6, 1)]
     assert gaps[0, 5] == others.min() < 0.1 < np.sort(others)[1]
     assert np.array_equal(p, flatten(d))
+
+
+def test_note_and_repeated_writing(tmp_path, monkeypatch):
+    import time
+
+    from typer.testing import CliRunner
+
+    from gymforge.cli import app
+
+    net = Net(tmp_path)
+    net.smith(A, "envs/modular-arithmetic")
+    step(net.validator())
+
+    def stop(seconds):
+        assert seconds == 300
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(time, "sleep", stop)
+    CliRunner().invoke(app, ["dashboard", "--state", str(tmp_path / "state"), "--out", str(tmp_path / "site"),
+                             "--note", "Live.", "--interval", "300"])
+    assert '"note":"Live."' in (tmp_path / "site/data.js").read_text(encoding="utf-8")
+    assert not (tmp_path / "site/data.js.tmp").exists()

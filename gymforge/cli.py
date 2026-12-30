@@ -181,12 +181,25 @@ def forge(
 def dashboard(
     state: Path = typer.Option(Path("validator-state"), exists=True, file_okay=False, help="A validator's state."),
     out: Path = typer.Option(..., help="Where index.html and data.js go."),
+    note: str = typer.Option("", help="A sentence to show at the top, for a public page."),
+    interval: float = typer.Option(0.0, help="Write it again every so many seconds; 0 writes it once."),
 ) -> None:
     """Write the static dashboard for a validator."""
+    import time
+
     from gymforge.assay.config import load_config
     from gymforge.export.dashboard import write
 
-    typer.echo(write(state, out, load_config()["a4"]["code_sim_zero"]))
+    while True:
+        try:
+            typer.echo(write(state, out, load_config()["a4"]["code_sim_zero"], note))
+        except (OSError, ValueError, KeyError) as exc:  # the validator may be halfway through a new record
+            if not interval:
+                raise
+            typer.echo(f"not written this time: {exc!r}", err=True)
+        if not interval:
+            return
+        time.sleep(interval)
 
 
 @app.command()

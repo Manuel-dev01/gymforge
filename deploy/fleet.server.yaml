@@ -24,6 +24,14 @@ processes:
     heartbeat:
       file: public/metrics.jsonl
       max_age_s: 3600
+  dashboard:
+    run: >-
+      gymforge dashboard --state public/validators/val1 --out public --interval 300 --note
+      "Live on the Bittensor testnet, subnet 787, as seen by one of three validators. So far we run every miner and
+      validator ourselves, and some submissions are our own test attacks. Updated every five minutes."
+    heartbeat:
+      file: public/data.js
+      max_age_s: 1800
   web:
     run: python3 -m http.server 8000 --bind 0.0.0.0 --directory public
   smiths:
