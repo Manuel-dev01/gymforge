@@ -112,6 +112,7 @@ What this does and doesn't show: the sandbox, the Assay and the random beacon ar
 - [Threat model](docs/THREAT_MODEL.md): each attack, its defence, and the evidence
 - [Economics](docs/ECONOMICS.md): prices, break-even points, and possible revenue
 - [Architecture](docs/ARCHITECTURE.md): parts and data flow
+- [A bounty on the testnet](docs/BOUNTY_TESTNET.md): one bounty from posting to payout, with every transaction
 - [The panel on real models](docs/PANEL_FULL.md): five models on three environments. Before that, a [first check](docs/PANEL_TRIAL.md) with two models on six
 
 ## Run a neuron
@@ -177,7 +178,7 @@ vf-validate gymforge-taskset --taskset.packages envs --runtime.type subprocess
 
 ## Patron bounties
 
-[`PatronBounty.sol`](contracts/src/PatronBounty.sol) lets anyone lock TAO for an environment with a given skill and minimum score. A majority of a fixed group of validators names the winner, the Smith is paid, and 5% goes to the treasury. A bounty nobody wins returns to the patron. Nobody can pause, change or drain the contract. **Not deployed yet**; `scripts/bounty.sh demo` plays a whole bounty on a local EVM chain.
+[`PatronBounty.sol`](contracts/src/PatronBounty.sol) lets anyone lock TAO for an environment with a given skill and minimum score. A majority of a fixed group of validators names the winner, the Smith is paid, and 5% goes to the treasury. A bounty nobody wins returns to the patron. Nobody can pause, change or drain the contract. It is deployed on the Bittensor EVM testnet at `0x1cCd338B218192735F7dB89b13282dE1670877E1`, where [one demonstration bounty has been paid](docs/BOUNTY_TESTNET.md). `scripts/bounty.sh demo` plays a whole bounty on a local EVM chain.
 
 ## Dashboard
 
