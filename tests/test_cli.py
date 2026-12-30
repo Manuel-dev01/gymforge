@@ -19,3 +19,12 @@ app(["crash"])
 def test_an_error_whose_causes_form_a_circle_ends_the_process():
     done = subprocess.run([sys.executable, "-c", CRASH], capture_output=True, text=True, timeout=30)
     assert done.returncode == 1 and "could not connect to any endpoint" in done.stderr
+
+
+def test_show_break(capsys):
+    import runpy
+    from pathlib import Path
+
+    runpy.run_path(str(Path(__file__).parent.parent / "scripts/show_break.py"))["main"](7)
+    verdicts = [line.split("checker says: ")[1] for line in capsys.readouterr().out.splitlines() if "checker says" in line]
+    assert verdicts == ["CORRECT", "CORRECT", "wrong"]
