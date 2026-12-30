@@ -88,5 +88,6 @@ keeps the laptop awake and survives closing the terminal. `status` and `stop` do
 2. Smith, after winning acceptance: `gymforge bounty sign EP_HASH 0xADDRESS --contract 0x... --bounty N --wallet gf_smith1`
 3. Each attester: `gymforge bounty check EP_HASH 0xADDRESS SIGNATURE --bounty N --skill-tag scheduling
    --min-q 6000 --posted-at TIME --state ... --contract ... --rpc ...` compares the claim with their own
-   validator's verdict and prints the vote to send.
+   validator's verdict and prints the vote to send. If the validator runs on another machine, run the check there
+   and send the same vote from where the key is: `scripts/bounty.sh attest KEY CONTRACT N EP_HASH 0xADDRESS Q`.
 4. Anyone: `scripts/bounty.sh claim KEY CONTRACT N`

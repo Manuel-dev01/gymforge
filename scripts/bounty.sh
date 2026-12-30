@@ -4,16 +4,23 @@
 #   scripts/bounty.sh demo                                       whole cycle on a throwaway local chain
 #   scripts/bounty.sh deploy ACCOUNT "ATT1,ATT2,ATT3" THRESHOLD TREASURY FEE_BPS
 #   scripts/bounty.sh post ACCOUNT CONTRACT SKILL_TAG MIN_Q DAYS TAO
+#   scripts/bounty.sh attest ACCOUNT CONTRACT ID EP_HASH SMITH_ADDRESS Q    after `gymforge bounty check`
 #   scripts/bounty.sh claim|refund ACCOUNT CONTRACT ID
 #   scripts/bounty.sh show CONTRACT ID
-# Attesters vote with the command that `gymforge bounty check` prints.
+# It asks for the key's password; for a test key, GF_EVM_PASSWORD_FILE can name a file that holds it.
 set -euo pipefail
 cd "$(dirname "$0")/../contracts"
 PATH="$HOME/.foundry/bin:$PATH"
 export FOUNDRY_DISABLE_NIGHTLY_WARNING=1
+# Windows and Linux builds store paths the other one cannot read.
+FOUNDRY_OUT="out/$(uname -s)"; FOUNDRY_CACHE_PATH="cache/$(uname -s)"; export FOUNDRY_OUT FOUNDRY_CACHE_PATH
 RPC="${GF_EVM_RPC:-https://test.chain.opentensor.ai}"
 FIELDS='(address,uint64,uint16,uint8,address,uint256,bytes32,bytes32)'
 
+key() {  # signer flags for one account of the keystore
+  SIGNER=(--account "$1")
+  [ -z "${GF_EVM_PASSWORD_FILE:-}" ] || SIGNER+=(--password-file "$GF_EVM_PASSWORD_FILE")
+}
 testnet_only() {
   local id
   id="$(cast chain-id --rpc-url "$RPC")"
@@ -66,13 +73,14 @@ demo() {
 
 case "${1:-}" in
   demo) demo ;;
-  deploy) testnet_only; create --account "$2" -- "[$3]" "$4" "$5" "$6" ;;
+  deploy) testnet_only; key "$2"; create "${SIGNER[@]}" -- "[$3]" "$4" "$5" "$6" ;;
   post)
-    testnet_only
+    testnet_only; key "$2"
     now="$(cast block latest --field timestamp --rpc-url "$RPC")"
-    send --account "$2" "$3" 'postBounty(bytes32,uint16,uint64)' "$(tag "$4")" "$5" $((now + $6 * 86400)) --value "${7}ether"
+    send "${SIGNER[@]}" "$3" 'postBounty(bytes32,uint16,uint64)' "$(tag "$4")" "$5" $((now + $6 * 86400)) --value "${7}ether"
     echo "posted; its number is $(($(cast call --rpc-url "$RPC" "$3" 'bountyCount()(uint256)') - 1)), posted at $now" ;;
-  claim | refund) testnet_only; send --account "$2" "$3" "$1(uint256)" "$4" ;;
+  attest) testnet_only; key "$2"; send "${SIGNER[@]}" "$3" 'attest(uint256,bytes32,address,uint16)' "$4" "0x${5#0x}" "$6" "$7" ;;
+  claim | refund) testnet_only; key "$2"; send "${SIGNER[@]}" "$3" "$1(uint256)" "$4" ;;
   show) show "$2" "$3" ;;
-  *) sed -n 2,9p "$0"; exit 2 ;;
+  *) sed -n 2,10p "$0"; exit 2 ;;
 esac
