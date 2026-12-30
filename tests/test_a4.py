@@ -261,6 +261,7 @@ def test_persistence_round_trip(tmp_path, graph):
 
 @pytest.mark.parametrize("name", [
     "renamed_copy",
+    "disguised_copy",
     pytest.param("behavioural_clone", marks=pytest.mark.xfail(
         strict=True, reason="full paraphrase: the default lexical embedder can't see it")),
 ])

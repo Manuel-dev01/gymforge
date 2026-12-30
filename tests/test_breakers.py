@@ -41,6 +41,11 @@ def test_solving_an_env_is_not_breaking_it():
     assert verdict.data["screen"]["raw_pass_rate"] == [1.0] * 4
 
 
+def test_the_false_claim_of_the_testnet_attacks_is_refused():
+    program = (ROOT / "adversaries/false_claim/polygon_area.py").read_text(encoding="utf-8")
+    assert judge(load_dir(ROOT / "envs/polygon-area"), "cheap_program", program).reasons == ["solves_the_task"]
+
+
 @pytest.mark.parametrize("template", ["", "0", "yes", "Answer: 42", " ".join(map(str, range(900)))])
 def test_constants_do_not_break_an_honest_env(template):
     assert judge(make(), "universal", template).reasons == ["pass_rate_too_low"]

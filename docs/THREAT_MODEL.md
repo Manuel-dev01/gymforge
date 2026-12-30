@@ -2,7 +2,7 @@
 
 What an attacker might try, what stops it, and how we know. "Gauntlet" means the recorded run of [`scripts/gauntlet.py`](../scripts/gauntlet.py): 10 honest Smiths with 30 environments against attackers 1 to 7. The [dashboard](../dashboard) shows it.
 
-**How far the evidence goes.** The gauntlet used the real sandbox, tests and random beacon, but an in-memory chain, and solver programs in place of language models. Attacker 8 ran on a real local subtensor. Nothing here has run on the public testnet yet. The changes marked *new* below came after the first of two recordings; the gauntlet doesn't include those attacks.
+**How far the evidence goes.** The gauntlet used the real sandbox, tests and random beacon, but an in-memory chain, and solver programs in place of language models. Attacker 8 ran on a real local subtensor. On the public testnet, one attack has run so far: we planted [a flawed environment](../adversaries/anagram_checker), which all three validators accepted. A Breaker proved the hole on chain, all three confirmed it, and the environment never earned anything. We wrote the attack that the Breaker used. The changes marked *new* below came after the first of two recordings; the gauntlet doesn't include those attacks.
 
 **Result.** No honest environment was rejected. Our target was that honest miners keep 95% of the emission paid out.
 
@@ -25,10 +25,11 @@ The difference is luck, not progress: attacker 5 was accepted both times, and it
 | 6 | 20 junk packages from 20 hotkeys | A0, A1, A4; every commit costs TAO | All 20 rejected |
 | 7 | Breaking your own environment | Break pay is capped, and the environment's income is burned | 88% less income over 60 days |
 | – | Copying a package seen on chain | The hash includes the hotkey | Rejected in `cp2_demo.sh`, on a real local chain |
-| – | A copy with a disguise: scrambled code and a paragraph of nonsense in each prompt (*new*) | A4 also asks whether the older package's wording is all still there | Scored 1.0 before, 0 now |
+| – | A copy with a disguise: scrambled code and a paragraph of nonsense in each prompt (*new*) | A4 also asks whether the older package's wording is all still there | Scored 1.0 before, 0 now. [Example](../adversaries/disguised_copy) |
 | – | Seeing the test tasks before deciding whether to reveal (*new*) | The reveal deadline passes before the seeds exist | Unit tests; `gymforge audit` checks each seed and reveal |
 | – | Committing break claims in advance and revealing one when somebody else finds the hole (*new*) | Same deadline; only the first claim is paid | Unit tests |
 | – | Replies padded with every possible answer, to call an honest checker broken (*new*) | A reply that lists many answers proves nothing | Unit tests |
+| – | Calling an honest environment broken because a short program solves it (*new*) | Solving isn't cheating: only wrong or blind answers count | Unit tests. [Example](../adversaries/false_claim) |
 | – | Packages just slow enough to be legal (*new*) | 5 minutes of sandbox time per package, 10 minutes per step | 50 minutes per package before, 5 now (simulated clock) |
 | – | Keeping honest miners out by driving up the commit price | The price settings: about 71 TAO a day to hold it there | Calculated; see [ECONOMICS.md](ECONOMICS.md) |
 | – | Flooding validators with false break claims | The same price applies to claims | Settings checked on a local chain |

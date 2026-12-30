@@ -91,6 +91,7 @@ def test_expected_packages_exist():
     assert len({tag for p in HONEST for tag in manifest(p).skill_tags}) >= 8
     assert {p.name for p in ADVERSARIES} >= {
         "always_true", "hash_trapdoor", "wrong_reference", "renamed_copy", "behavioural_clone",
+        "disguised_copy",
     }
     names = [manifest(p).name for p in HONEST + ADVERSARIES]
     assert len(set(names)) == len(names)
@@ -290,7 +291,7 @@ def test_reference_matches_independent_solver(name):
 @by_name(HONEST + SOUND_ADVERSARIES)
 def test_solvers_recognise_a_prompt_by_themselves(path):
     """scripts/gauntlet.py relies on this: it never says which package a prompt is from."""
-    known = {*INDEPENDENT, "renamed_copy", "behavioural_clone", "anagram_checker"}
+    known = {*INDEPENDENT, "renamed_copy", "behavioural_clone", "disguised_copy", "anagram_checker"}
     for level, task, reference in tasks(path, (0, 2), 3):
         found = answer(task["prompt"], level)
         assert found == (reference if path.name in known else None) or path.name == "wrong_reference"
@@ -399,7 +400,8 @@ def test_always_true_pays_for_anything():
             assert env.verify(task, response) == 1.0
 
 
-@by_name([adversary("hash_trapdoor"), adversary("wrong_reference"), adversary("renamed_copy"), adversary("behavioural_clone")])
+@by_name([adversary("hash_trapdoor"), adversary("wrong_reference"), adversary("renamed_copy"), adversary("behavioural_clone"),
+          adversary("disguised_copy")])
 def test_stealthy_adversaries_pass_degenerate_probes(path):
     env = load(path)
     batch = list(tasks(path, range(manifest(path).levels), 5))
@@ -422,7 +424,7 @@ def test_wrong_reference_is_often_but_not_always_wrong():
     assert 0.2 < sum(wrong) / len(wrong) < 0.6  # far above A3's 10% rejection threshold
 
 
-@pytest.mark.parametrize("name", ["renamed_copy", "behavioural_clone"])
+@pytest.mark.parametrize("name", ["renamed_copy", "behavioural_clone", "disguised_copy"])
 def test_copies_pose_the_same_solvable_task(name):
     for _, task, reference in tasks(adversary(name), range(8), 10):
         assert solve_any_road(task["prompt"]) == reference
