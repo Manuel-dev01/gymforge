@@ -55,7 +55,7 @@ The subnet owner's hotkey must also validate. It gathers stake from the owner's 
 
 ## Known gaps
 
-1. **Rewritten copies (attacker 5).** Text and code comparison can't tell a rewrite from an original on the same subject. We [tried sentence embeddings](../experiments/semantic_novelty) too: they caught none of 15 rewrites without also flagging honest work. A language model can write one in minutes, so don't count on the effort. It does have to pass every other test, and it shares one pool with the original.
+1. **Rewritten copies (attacker 5).** Text and code comparison can't tell a rewrite from an original on the same subject. We [tried sentence embeddings](../experiments/semantic_novelty) too: they caught none of 15 rewrites without also flagging honest work. [Asking a language model](../experiments/llm_novelty) caught all 15 but called 2 of 32 honest environments copies, and a stricter version caught only 2 of 8 new rewrites. We use neither. A language model can write a rewrite in minutes, so don't count on the effort. It does have to pass every other test, and it shares one pool with the original.
 2. **Real language models.** A2 and A3 have [passed three honest environments](PANEL_FULL.md) on real models, but no dishonest one has been tried on them. Until the panel is on, attacks 2 and 3 get through.
 3. **Faked difficulty.** A mix of easy and unsolvable tasks looks like a well-pitched level.
 4. **Collusion.** If validators holding most of the stake agree to cheat, they control the weights, as on any subnet. The audit makes that visible; it doesn't prevent it.

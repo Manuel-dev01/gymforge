@@ -113,6 +113,7 @@ What this does and doesn't show: the sandbox, the Assay and the random beacon ar
 - [Economics](docs/ECONOMICS.md): prices, break-even points, and possible revenue
 - [Architecture](docs/ARCHITECTURE.md): parts and data flow
 - [Attacks on the testnet](docs/ATTACKS_TESTNET.md): six attacks on our own live subnet, and how to audit the verdicts
+- Two defences against rewritten tasks that failed: [text embeddings](experiments/semantic_novelty) and [asking a language model](experiments/llm_novelty)
 - [A bounty on the testnet](docs/BOUNTY_TESTNET.md): one bounty from posting to payout, with every transaction
 - [The panel on real models](docs/PANEL_FULL.md): five models on three environments. Before that, a [first check](docs/PANEL_TRIAL.md) with two models on six
 

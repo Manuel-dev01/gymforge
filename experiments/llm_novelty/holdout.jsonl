@@ -1,0 +1,21 @@
+{"key": ["first", "new", "grid-route", "", ""], "reply": "{\"copy_of\": 10, \"problem\": \"Minimum-cost path through grid from top-left to bottom-right\"}"}
+{"key": ["first", "new", "polygon-area", "", ""], "reply": "{\"copy_of\": 19, \"problem\": \"Compute polygon area from vertices, output twice area\"}"}
+{"key": ["first", "new", "table-reasoning", "", ""], "reply": "{\"copy_of\": 28, \"problem\": \"Filter rows by category, multiply two columns, sum products.\"}"}
+{"key": ["second", "new", "grid-route", "grid-route", ""], "reply": "{\"a_solves_b\": true, \"b_solves_a\": true}"}
+{"key": ["second", "new", "polygon-area", "polygon-area", ""], "reply": "{\"a_solves_b\": true, \"b_solves_a\": true}"}
+{"key": ["first", "new", "set-algebra", "", ""], "reply": "{\"copy_of\": null, \"problem\": \"Find set difference (P union R) minus Q, sorted ascending.\"}"}
+{"key": ["first", "new", "digit-constraints", "", ""], "reply": "{\"copy_of\": 8, \"problem\": \"Find four 1-9 digits satisfying given arithmetic clues.\"}"}
+{"key": ["first", "new", "logic-circuit", "", ""], "reply": "{\"copy_of\": 14, \"problem\": \"Evaluate Boolean rules for each 4-bit input vector\"}"}
+{"key": ["second", "new", "table-reasoning", "table-reasoning", ""], "reply": "{\"a_solves_b\": false, \"b_solves_a\": true}"}
+{"key": ["second", "alike", "arithmetic-chains", "stack-machine", ""], "reply": "{\"a_solves_b\": false, \"b_solves_a\": true}"}
+{"key": ["first", "new", "stack-machine", "", ""], "reply": ""}
+{"key": ["first", "new", "string-transform", "", ""], "reply": ""}
+{"key": ["second", "new", "logic-circuit", "logic-circuit", ""], "reply": ""}
+{"key": ["second", "new", "digit-constraints", "digit-constraints", ""], "reply": "{\"a_solves_b\": false, \"b_solves_a\": true}"}
+{"key": ["second", "alike", "modular-arithmetic", "arithmetic-chains", ""], "reply": ""}
+{"key": ["second", "alike", "grid-route", "graph-shortest-path", ""], "reply": ""}
+{"key": ["first", "new", "stack-machine", "", "again"], "reply": "{\"copy_of\": 25, \"problem\": \"Evaluate stack arithmetic operations\"}"}
+{"key": ["first", "new", "string-transform", "", "again"], "reply": ""}
+{"key": ["second", "new", "stack-machine", "stack-machine", ""], "reply": "{\"a_solves_b\": false, \"b_solves_a\": true}"}
+{"key": ["second", "new", "logic-circuit", "logic-circuit", "again"], "reply": ""}
+{"key": ["second", "alike", "string-transform", "cipher-decoding", ""], "reply": "A tasks apply positional string edits (delete, reverse, swap, rearrange, rotate). B tasks require inverting a letter-substitution cipher. Neither can be converted into the other using only the operations shown.\n\n{\"a_solves_b\": false, \"b_solves_a\": false}"}

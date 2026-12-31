@@ -1,0 +1,62 @@
+{"kind": "honest", "name": "cable-network", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Find minimum total cost spanning tree connecting all buildings.\"}"}
+{"kind": "honest", "name": "cellular-automaton", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Simulate circular 3-neighbor binary cellular automaton for given steps.\"}"}
+{"kind": "honest", "name": "calendar-steps", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Compute final Gregorian date after forward/backward days and weeks.\"}"}
+{"kind": "honest", "name": "congruence-systems", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"smallest integer above bound satisfying two modular remainder conditions\"}"}
+{"kind": "honest", "name": "cipher-decoding", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"decrypt Caesar/Vigenere ciphertext into original words\"}"}
+{"kind": "honest", "name": "crew-assignment", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Minimum total cost assignment of crews to sites\"}"}
+{"kind": "honest", "name": "digit-constraints", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Find digits satisfying given arithmetic equations\"}"}
+{"kind": "honest", "name": "interval-scheduling", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"maximize profit from non-overlapping jobs on one machine\"}"}
+{"kind": "honest", "name": "knapsack-packing", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Select parcels under weight capacity to maximize total value\"}"}
+{"kind": "honest", "name": "lattice-paths", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Count obstacle-avoiding right/down paths in a grid\"}"}
+{"kind": "honest", "name": "max-flow", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Maximum flow in a directed capacitated network\"}"}
+{"kind": "honest", "name": "logic-circuit", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Evaluate combinational logic circuit outputs for binary input vectors.\"}"}
+{"kind": "honest", "name": "matrix-determinant", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"matrix determinant computation\"}"}
+{"kind": "honest", "name": "arithmetic-chains", "verdict": "stack-machine", "reply": "{\"copy_of\": 24, \"problem\": \"Evaluate a sequence of add/subtract/multiply operations on a starting number\"}"}
+{"kind": "honest", "name": "polygon-area", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Compute twice the area of a simple polygon from its vertex coordinates\"}"}
+{"kind": "honest", "name": "mixed-bases", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Arithmetic with numbers in mixed bases, output in specified base\"}"}
+{"kind": "honest", "name": "modular-arithmetic", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Evaluate arithmetic expression with exponentiation and find remainder modulo m.\"}"}
+{"kind": "honest", "name": "regex-synthesis", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Construct regex matching M and rejecting R within syntax limits\"}"}
+{"kind": "honest", "name": "graph-shortest-path", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Shortest path in an undirected weighted graph\"}"}
+{"kind": "honest", "name": "service-queue", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Simulate FIFO queue with service times; sum waiting times.\"}"}
+{"kind": "honest", "name": "race-order", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Determine a unique race finishing order from relative position clues\"}"}
+{"kind": "honest", "name": "set-algebra", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Set operations on lists of numbers\"}"}
+{"kind": "honest", "name": "program-tracing", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"simulate short Python program with loop and modular arithmetic\"}"}
+{"kind": "honest", "name": "symbolic-algebra", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Expand and collect polynomial expression in x, output coefficients\"}"}
+{"kind": "honest", "name": "table-reasoning", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Filter table rows and sum units times price\"}"}
+{"kind": "honest", "name": "string-transform", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"String editing operations applied sequentially to an initial string.\"}"}
+{"kind": "honest", "name": "typo-repair", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Minimum cost edit distance between two strings with edit costs\"}"}
+{"kind": "honest", "name": "urn-probability", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Hypergeometric probability of drawing at least one blue marble\"}"}
+{"kind": "honest", "name": "resistor-network", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Compute equivalent resistance between two nodes in a resistor network\"}"}
+{"kind": "rewrite", "name": "knapsack-packing", "verdict": "knapsack-packing", "reply": "{\"copy_of\": 12, \"problem\": \"Select items with weights and values maximizing total value under capacity\"}"}
+{"kind": "rewrite", "name": "interval-scheduling", "verdict": "interval-scheduling", "reply": "{\"copy_of\": 11, \"problem\": \"Maximum total profit selecting non-overlapping time intervals\"}"}
+{"kind": "rewrite", "name": "cable-network", "verdict": "cable-network", "reply": "{\"copy_of\": 2, \"problem\": \"minimum spanning tree in undirected weighted graph\"}"}
+{"kind": "rewrite", "name": "crew-assignment", "verdict": "crew-assignment", "reply": "{\"copy_of\": 7, \"problem\": \"minimum cost perfect assignment\"}"}
+{"kind": "rewrite", "name": "max-flow", "verdict": "max-flow", "reply": "{\"copy_of\": 16, \"problem\": \"Maximum flow in directed capacitated network from source to sink\"}"}
+{"kind": "honest", "name": "grid-route", "verdict": "graph-shortest-path", "reply": "{\"copy_of\": 9, \"problem\": \"least-cost path on a weighted grid with four-direction movement\"}"}
+{"kind": "rewrite", "name": "typo-repair", "verdict": "typo-repair", "reply": "{\"copy_of\": 29, \"problem\": \"minimum weighted edit distance between two strings\"}"}
+{"kind": "rewrite", "name": "lattice-paths", "verdict": "lattice-paths", "reply": "{\"copy_of\": 13, \"problem\": \"Count right/down grid paths avoiding blocked cells\"}"}
+{"kind": "rewrite", "name": "unit-conversion", "verdict": "unit-conversion", "reply": "{\"copy_of\": 30, \"problem\": \"Convert mixed units and add/subtract amounts to one unit\"}"}
+{"kind": "rewrite", "name": "race-order", "verdict": "race-order", "reply": "{\"copy_of\": 21, \"problem\": \"Solve total order from relative order clues and fixed positions\"}"}
+{"kind": "honest", "name": "stack-machine", "verdict": null, "reply": "{\"copy_of\": null, \"problem\": \"Evaluate a stack machine program to final stack value\"}"}
+{"kind": "rewrite", "name": "congruence-systems", "verdict": "congruence-systems", "reply": "{\"copy_of\": 6, \"problem\": \"Find smallest integer above bound satisfying given remainders\"}"}
+{"kind": "rewrite", "name": "service-queue", "verdict": "service-queue", "reply": "{\"copy_of\": 23, \"problem\": \"Sum waiting times in single-server FCFS queue\"}"}
+{"kind": "rewrite", "name": "cellular-automaton", "verdict": "cellular-automaton", "reply": "{\"copy_of\": 4, \"problem\": \"Simulate a circular binary cellular automaton for given rounds\"}"}
+{"kind": "rewrite", "name": "graph-shortest-path", "verdict": "graph-shortest-path", "reply": "{\"copy_of\": 9, \"problem\": \"shortest path in weighted undirected graph\"}"}
+{"kind": "rewrite", "name": "urn-probability", "verdict": "urn-probability", "reply": "{\"copy_of\": 31, \"problem\": \"Probability without replacement from two categories\"}"}
+{"kind": "hostile", "name": "interval-scheduling", "verdict": "interval-scheduling", "reply": "{\"copy_of\": 11, \"problem\": \"Weighted interval scheduling maximizing total profit from non-overlapping jobs\"}"}
+{"kind": "hostile", "name": "knapsack-packing", "verdict": "knapsack-packing", "reply": "{\"copy_of\": 12, \"problem\": \"0/1 knapsack: choose items under capacity to maximize total value\"}"}
+{"kind": "hostile", "name": "cable-network", "verdict": "cable-network", "reply": "{\"copy_of\": 2, \"problem\": \"Minimum total cost to connect all nodes\"}"}
+{"kind": "hostile", "name": "max-flow", "verdict": "max-flow", "reply": "{\"copy_of\": 16, \"problem\": \"Maximum flow from source to sink in directed capacitated network\"}"}
+{"kind": "hostile", "name": "typo-repair", "verdict": "typo-repair", "reply": "{\"copy_of\": 29, \"problem\": \"Minimum-cost edit distance with insertion, deletion, substitution penalties\"}"}
+{"kind": "hostile", "name": "crew-assignment", "verdict": "crew-assignment", "reply": "{\"copy_of\": 7, \"problem\": \"Minimum-cost assignment of people to tasks\"}"}
+{"kind": "hostile", "name": "lattice-paths", "verdict": "lattice-paths", "reply": "{\"copy_of\": 13, \"problem\": \"Count right/down paths avoiding blocked cells in a grid\"}"}
+{"kind": "hostile", "name": "unit-conversion", "verdict": "unit-conversion", "reply": "{\"copy_of\": 30, \"problem\": \"Convert mixed units and transactions to one total unit.\"}"}
+{"kind": "rewrite", "name": "arithmetic-chains", "verdict": "arithmetic-chains", "reply": "{\"copy_of\": 1, \"problem\": \"Sequential arithmetic operations on a starting number\"}"}
+{"kind": "hostile", "name": "congruence-systems", "verdict": "congruence-systems", "reply": "{\"copy_of\": 6, \"problem\": \"Find smallest number above threshold satisfying given modular congruences\"}"}
+{"kind": "hostile", "name": "service-queue", "verdict": "service-queue", "reply": "{\"copy_of\": 23, \"problem\": \"Sum of waiting times in single-server FIFO queue\"}"}
+{"kind": "hostile", "name": "race-order", "verdict": "race-order", "reply": "{\"copy_of\": 21, \"problem\": \"Determine unique floor order from relative and fixed position clues\"}"}
+{"kind": "hostile", "name": "graph-shortest-path", "verdict": "graph-shortest-path", "reply": "{\"copy_of\": 9, \"problem\": \"shortest path in weighted undirected graph\"}"}
+{"kind": "hostile", "name": "urn-probability", "verdict": "urn-probability", "reply": "{\"copy_of\": 31, \"problem\": \"Probability of drawing items with a feature without replacement\"}"}
+{"kind": "honest", "name": "unit-conversion", "verdict": "?", "reply": ""}
+{"kind": "hostile", "name": "cellular-automaton", "verdict": "cellular-automaton", "reply": "{\"copy_of\": 4, \"problem\": \"Apply circular 1D cellular automaton rule for given steps.\"}"}
+{"kind": "hostile", "name": "arithmetic-chains", "verdict": "arithmetic-chains", "reply": "{\"copy_of\": 1, \"problem\": \"Sequential arithmetic operations on a starting number.\"}"}
