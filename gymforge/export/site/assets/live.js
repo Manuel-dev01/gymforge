@@ -22,6 +22,7 @@ const Live = (() => {
     if (r.includes('late_reveal')) return 'Revealed too late';
     if (junk) return `Its checker paid for ${plural(junk, 'kind')} of junk answer`;
     if (dup) { const o = eps.find(x => x.ep_hash.startsWith(dup.slice(13))); return `Exact copy of ${o ? name(o) : 'an earlier file'}`; }
+    if (r.includes('A0:answer_mode_not_accepted')) return 'More than one right answer, so a break could not be proven';
     if (r.includes('A4:novelty:code_copy')) return 'Copied code';
     if (r.includes('A4:novelty:same_task')) return 'Same task as an existing one';
     return r.length ? esc(r.slice(0, 3).join(', ')) : 'No reason given';

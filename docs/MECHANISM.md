@@ -21,7 +21,7 @@ The two groups are paid from separate pools, so finding holes stays worthwhile h
 
 | Stage | Passes if |
 |---|---|
-| A0 Conformance | The package is well-formed, within its limits, and gives identical results when repeated (8 seeds per level) |
+| A0 Conformance | The package is well-formed, within its limits, declares that each task has one right answer, and gives identical results when repeated (8 seeds per level) |
 | A1 Soundness | The reference answer passes on at least 99% of 64 tasks, and no kind of junk reply averages more than 2% |
 | A2 Learnability | Pass rates fall as levels rise. Strong models pass at least 25% somewhere, and at the top level not significantly more than 50% (11 of 16 can still pass) |
 | A3 Consensus | Strong models from different labs agree on an answer other than the reference in at most 10% of tasks (5–10% costs 70% of the score) |
@@ -51,7 +51,14 @@ Saturation is 0 while they pass at most 50% of those tasks, and rises to 1 at 90
 
 Without a panel nothing is re-tested. This has only run on simulated models so far.
 
+## When the rules change
+
+All validators move to a new config version together. Every package that could still be paid is tested again under the new rules, on its original seeds, and loses its place if it fails. Until then its old verdict counts. Verdicts on broken and refused packages stand, so a Breaker is still paid for a break made under the old rules. The state names the old rules and the last block under them, and the audit accepts an old verdict only if those rules were official, the package was committed before that block, and it is no longer paid.
+
 ## Breaking
+
+Only tasks with one right answer can be paid. If several answers are right, nobody can prove that an accepted one is wrong, so a broken checker would be safe from Breakers. Config 0.4.0 still allowed this.
+
 
 A Breaker commits a claim, then reveals a constant reply or a program of at most 1 KB. The 10-minute reveal deadline applies here too, so a Breaker can't sit on a claim until somebody else finds the hole. The validator runs the claim on fresh tasks, drawn the same way as the test seeds: 24 per level to find suspicious levels, then 96 on each of those.
 

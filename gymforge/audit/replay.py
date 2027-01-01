@@ -14,6 +14,8 @@ instead of with chain events. Nothing published is believed without a check:
   re-tests      whose turn it was and the seeds follow from the epoch; results are
                 run again in the sample; none may be missing
   weights       settled again, and compared with the row that is on chain
+  upgrades      after a change of the rules, everything that is still paid was tested again;
+                other verdicts may rest on earlier official rules, and are listed as such
   omissions     submissions that are on chain but missing from the state
 
 What it cannot show: that a model really gave the transcripts a validator
@@ -36,7 +38,7 @@ from types import SimpleNamespace
 from typing import Any, Callable, Mapping, Sequence
 
 from gymforge.assay.a4_novelty import Fingerprint, code_shingles, minhash
-from gymforge.assay.config import config_digest, load_config
+from gymforge.assay.config import PAST, config_digest, load_config
 from gymforge.assay.full import PANEL_MODES, panel_measures
 from gymforge.assay.report import AssayReport
 from gymforge.assay.retest import Retest, due_epoch, saturation_of
@@ -185,6 +187,8 @@ class Auditor:
         self.peers = peers
         self.reveal_s = float("inf")
         self.published: dict[str, EPRecord] = {}
+        self.until: dict[str, int] = {}  # digest of earlier rules -> last block under them
+        self.now = 0
         self._download: Callable[[], bytes] = bytes  # what the replayed validator "fetches" next
 
     def _json(self, name: str) -> Any:
@@ -221,6 +225,35 @@ class Auditor:
                          f"version {cfg['config_version']} differs from this release's {official['config_version']}")
         self.out.config_version, self.out.panel_mode = cfg["config_version"], cfg["panel"]["mode"]
         return cfg
+
+    def _upgrades(self, rows: list[dict[str, Any]]) -> None:
+        for row in rows:
+            digest, block = row["from"], row["block"]
+            if digest not in PAST or not isinstance(block, int) or not 0 <= block <= self.now:
+                self.out.add(NOTE if self.allow_config else FAIL, "upgrade:unknown_rules", str(digest)[:16],
+                             "the validator says that it used these rules, and no release has them")
+                if not self.allow_config:
+                    continue
+            self.until[digest] = max(block, self.until.get(digest, 0))
+
+    def _earlier(self, digest: Any, rec: EPRecord | BreakRecord) -> bool:
+        """Whether a verdict may rest on these rules: they were official, and in force after the commit."""
+        return digest in self.until and rec.commit_block <= self.until[digest]
+
+    def _under_earlier_rules(self, rec: EPRecord) -> bool:
+        if not self.until:
+            return False
+        digest = (self._json(f"reports/{rec.ep_hash}.json") or {}).get("config_digest")
+        if not self._earlier(digest, rec):
+            return False
+        name, version = self._label(rec.ep_hash), PAST.get(digest, digest)
+        if not rec.sound or rec.status == "broken":
+            self.out.add(NOTE, "report:earlier_rules", name, f"{rec.status} under version {version}; not run again")
+        elif rec.recheck and self.now - max(self.until.values()) <= GRACE_EPOCHS * self.epoch:
+            self.out.add(WARN, "recheck:owed", name, f"still judged by version {version}")
+        else:
+            self.out.add(FAIL, "recheck:missing", name, f"{rec.status} under version {version}, and not tested again")
+        return True
 
     async def _on_chain(self, rec: EPRecord | BreakRecord) -> Submission | None:
         """The commitment behind a published record; None if there is none."""
@@ -302,7 +335,8 @@ class Auditor:
             return False
         rnd = drand.evaluation_round(twin.commit_time, mine.cfg["seeds"]["delay_s"])
         wanted = {
-            "config_digest": config_digest(mine.cfg), "package_hash": rec.ep_hash, "hotkey": rec.hotkey,
+            "config_digest": report.config_digest if self._earlier(report.config_digest, rec) else config_digest(mine.cfg),
+            "package_hash": rec.ep_hash, "hotkey": rec.hotkey,
             "commit_block": rec.commit_block, "drand_round": rnd, "ep_name": package.manifest.name,
         }
         if (signature := self.signatures.get(rnd)) is not None:
@@ -391,6 +425,8 @@ class Auditor:
                 twin = mine.breaks[rec.claim_hash]
                 self.out.count("breaks re-run")
                 got = json.loads(p.read_text("utf-8")) if (p := mine.dir / path).exists() else None
+                if got and published is not None and self._earlier(published.get("config_digest"), rec):
+                    got["config_digest"] = published["config_digest"]  # the rules for breaks are the same
                 if published is not None and got != published:
                     self.out.add(FAIL, "break:differs", name, "another verdict on the same seeds")
                 if (twin.status, twin.reasons) != (rec.status, rec.reasons):
@@ -546,6 +582,9 @@ class Auditor:
             if gap > WEIGHT_TOLERANCE:
                 worst = max(shares, key=lambda u: abs(shares[u][1] - shares[u][2]))
                 changed = [n.uid for n in neurons if n.registered_at > entry["block"] and n.uid in shares]
+                if entry["block"] <= max(self.until.values(), default=-1) and now - entry["block"] <= STALE_EPOCHS * epoch:
+                    self.out.add(WARN, "weights:before_upgrade", label, "set under earlier rules; audit again in an epoch or two")
+                    continue
                 self.out.add(WARN if changed else FAIL, "weights:differ", label,
                              f"uid {worst} has {row.get(worst, 0):.2%} on chain and should have {ours.get(worst, 0):.2%}"
                              + (f"; uids {changed} changed hands since" if changed else ""))
@@ -591,8 +630,12 @@ class Auditor:
             raise AuditError(f"the state belongs to netuid {self.out.netuid}")
         cfg = self._config(digest)
         self.names = {r.ep_hash: r.name or "unopened package" for r in records}
-        now = await self.chain.block()
-        epoch = cfg["score"]["epoch_blocks"]
+        self.now = now = await self.chain.block()
+        self.epoch = epoch = cfg["score"]["epoch_blocks"]
+        try:
+            self._upgrades(state.get("upgrades", []))
+        except (KeyError, TypeError) as exc:
+            raise AuditError(f"cannot read the upgrades in validator_state.json: {exc!r}") from exc
         if now - self.out.block > STALE_EPOCHS * epoch:
             self.out.add(WARN, "state:stale", "", f"written {now - self.out.block} blocks ago")
 
@@ -637,7 +680,8 @@ class Auditor:
         mine._replay = functools.partial(self._replay, mine, mine._replay)
 
         packages = {r.ep_hash: self._identify(mine, r, subs[r.ep_hash]) for r in records}
-        todo = [r.ep_hash for r in records if packages[r.ep_hash] and mine._original_of(mine.records[r.ep_hash]) is None]
+        earlier = {r.ep_hash for r in records if packages[r.ep_hash] and self._under_earlier_rules(r)}
+        todo = [r.ep_hash for r in records if packages[r.ep_hash] and r.ep_hash not in earlier and mine._original_of(mine.records[r.ep_hash]) is None]
         judged = [b.claim_hash for b in breaks if self.source.get(f"breaks/{b.claim_hash}.json") is not None]
         pick = random.Random(self.out.sample_seed)
         chosen = {key for group in (todo, judged, [t.key for t in done])

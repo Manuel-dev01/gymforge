@@ -77,6 +77,11 @@ keeps the laptop awake and survives closing the terminal. `status` and `stop` do
 - Stop: `systemctl stop gymforge`, or Ctrl+C. Everything is on disk. Only what was being tested at that moment is tested again.
 - Update: stop, `git pull`, `uv pip install -e ".[chain]"`, start. **Never change `assay/config.yaml` on one
   validator alone**: scores depend on it. Bump `config_version` and restart all of them together.
+- New rules: put the digests of the old `config.yaml` into `PAST` in `assay/config.py` (one per panel mode), or audits
+  will fail. Then update as above, early in an epoch: at the next start every package that could still be paid is tested
+  again on its old seeds. Until its new verdict is in, the old one counts. Broken packages keep their verdict, so Breakers
+  keep their pay. The log says `packages to test again`; for about an epoch the audit warns `weights:before_upgrade`.
+  There is no way back to the old rules with the same state folder, so copy it first.
 - Move: copy `public/`, `fleet/` and `fleet.yaml`. The URLs that Smiths have revealed must stay valid.
 - Never delete `public/validators/*` or `public/ep`: auditors and Breakers read them.
 

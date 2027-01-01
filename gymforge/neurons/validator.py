@@ -84,6 +84,7 @@ class EPRecord:
     predecessor: str | None = None  # the broken EP that this one patches
     withstood: dict[str, bool | None] = field(default_factory=dict)  # breaks replayed on it; None: owed
     decided_block: int = 0  # basis block of the first weights that took the verdict into account
+    recheck: bool = False  # judged under earlier rules; that verdict counts until the new one is in
 
 
 @dataclass
@@ -140,6 +141,7 @@ class Validator:
         self._saved_at = 0  # block of the last finished step
         self._basis = (0, 0.0)  # block and chain time that the current weights are as of
         self.history: list[dict[str, Any]] = []
+        self.upgrades: list[dict[str, Any]] = []  # which rules were left behind, and the last block under them
         self._load()
         # Auditors replay with exactly these settings.
         self._write(self.dir / "config.json", json.dumps(self.cfg, sort_keys=True, indent=1))
@@ -161,6 +163,18 @@ class Validator:
             self._saved_at = raw["block"]
             self.history = raw.get("history", [])
             self.weight_log = raw.get("weight_log", [])
+            self.upgrades = raw.get("upgrades", [])
+            if raw["config_digest"] != config_digest(self.cfg):
+                self._upgrade(raw["config_digest"], raw["block"])
+
+    def _upgrade(self, old: str, block: int) -> None:
+        """New rules: every EP that could still be paid has to pass them as well. The verdicts on
+        broken and unsound ones stand, so a Breaker keeps the pay for a break made under the old rules."""
+        self.upgrades = [*self.upgrades, {"from": old, "block": block}]
+        for rec in self.records.values():
+            rec.recheck = rec.sound and rec.status != "broken"
+        log.info("rules %s replace %s: %s packages to test again", self.cfg["config_version"], old,
+                 sum(r.recheck for r in self.records.values()))
 
     def _write(self, path: Path, text: str) -> None:
         tmp = path.with_suffix(".tmp")
@@ -180,6 +194,7 @@ class Validator:
             "retests": [asdict(t) for t in self.retests.values()],
             "weight_log": self.weight_log,
             "history": self.history,
+            "upgrades": self.upgrades,
         }
         self._write(self._state_path, json.dumps(state, indent=1))
 
@@ -260,6 +275,7 @@ class Validator:
         self._write(self._report_path(rec), result.report.to_json())
         if result.fingerprint is None:
             rec.status, rec.reasons = "rejected", list(result.report.reasons)
+            rec.sound, rec.q, self._dirty = False, 0.0, True  # it may have been in the pool so far
             log.info("REJECTED %s %s", rec.name, rec.reasons[:4])
             return
         self._write(self.dir / "fingerprints" / f"{sub.ep_hash}.json", json.dumps(result.fingerprint.to_json()))
@@ -267,6 +283,17 @@ class Validator:
         rec.saturation, rec.weak_pass = result.saturation, result.weak_pass
         rec.sound = self._dirty = True
         log.info("SOUND %s (%s passed)", rec.name, ", ".join(result.report.stages_run))
+
+    def recheck(self, rec: EPRecord) -> None:
+        """Test an EP again after an upgrade, on the same seeds. Raises one of OUTAGE to be tried again later."""
+        if rec.status != "broken":  # meanwhile, by a claim
+            self.evaluate(
+                Submission(-1, rec.hotkey, rec.ep_hash, rec.url, rec.commit_block, rec.commit_time, rec.reveal_time),
+                self._package(rec.ep_hash),
+            )
+            self._prints.pop(rec.ep_hash, None)
+            rec.withstood = {}
+        rec.recheck = False
 
     def _report_path(self, rec: EPRecord) -> Path:
         return self.dir / "reports" / f"{rec.ep_hash}.json"
@@ -571,6 +598,7 @@ class Validator:
         # Identify everything first, so a copy is recognised whatever order it is seen in.
         packages = [await asyncio.to_thread(self._guarded, self.admit, sub) for sub in subs]
         await self._parallel(self.evaluate, [(s, p) for s, p in zip(subs, packages) if p is not None])
+        await self._parallel(self.recheck, [(r,) for r in self.records.values() if r.recheck])
 
     @staticmethod
     def _guarded(work: Callable[..., Any], item: Any) -> Any:

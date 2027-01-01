@@ -12,6 +12,12 @@ import yaml
 
 DEFAULT_PATH = Path(__file__).with_name("config.yaml")
 
+# Earlier official rules, by digest (one per panel mode). Verdicts made under them stay auditable
+# as such, see gymforge/audit/replay.py. Add the old ones whenever config.yaml changes.
+PAST = {
+    "adda019dfd929c9c": "0.4.0", "dd27d5f2943f52b7": "0.4.0", "4095f329f570d38e": "0.4.0",
+}
+
 
 @lru_cache
 def load_config(path: Path = DEFAULT_PATH) -> dict[str, Any]:
