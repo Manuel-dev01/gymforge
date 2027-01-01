@@ -41,7 +41,7 @@ Q = passed × L × sqrt(N) × m
 - `N`, from 0 to 1, is novelty.
 - `m` is 0.3 for a package with 5–10% disputed answers, otherwise 1.
 
-A package's weight is `Q × 0.5^(age / 30 days) × (1 − saturation)`. Old work fades, so a Smith has to keep building. Only the first three packages per hotkey and epoch count, by commit order.
+A package's weight is `Q × 0.5^(age / 30 days) × (1 − saturation)`. Pay is a share of the pool, so old work loses ground to newer work. If nobody adds anything, the shares stay as they are. Only the first three accepted packages per hotkey and epoch count, by commit order; rejected ones don't use up a place.
 
 ## Re-testing
 

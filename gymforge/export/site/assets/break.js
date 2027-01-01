@@ -22,9 +22,9 @@ def answer(prompt):
         stock += int(n) if way == "received" else -int(n)
     s = str(stock)
     return s[1:] + s[0]   # right digits, wrong order`))}
-${step(4, 'Join the subnet', 'Create a wallet and register it on subnet 787. You need a little test TAO, which has no cash value; the <a href="https://www.bittensor.com/docs">Bittensor docs</a> explain how to get some. Write down the recovery words that the first command prints.', cmd(`btcli wallet create -w my_wallet
+${step(4, 'Join the subnet', 'Create a wallet and register it on subnet 787. You need a little test TAO, which has no cash value; <a href="https://taoswap.org/testnet-faucet">this faucet</a>, which is not ours, hands out 2 a day. Write down the recovery words that the first command prints.', cmd(`btcli wallet create -w my_wallet
 btcli subnet register --netuid 787 -n test -w my_wallet`))}
-${step(5, 'Hunt', 'This tries each of your attacks on every accepted environment, on your own machine. It claims only the ones that work, and only a claim costs test TAO. The folder <code>public</code> must be reachable at the https address you give.', cmd(`gymforge breaker attacks --netuid 787 --wallet my_wallet \\
+${step(5, 'Hunt', 'This tries each of your attacks on every accepted environment, on your own machine. It claims only the ones that work, and only a claim costs test TAO. The folder <code>public</code> must be reachable at the https address you give. No server? A file in a public GitHub repository works: use its <code>raw.githubusercontent.com</code> address.', cmd(`gymforge breaker attacks --netuid 787 --wallet my_wallet \\
   --out public --base-url https://your-address.example \\
   --pool https://gymforge.boxd.sh/validators/val1/validator_state.json`))}
 </ol></div></section>

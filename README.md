@@ -4,7 +4,7 @@
 
 *Miners build the gyms. Breakers try to cheat them. Only what survives gets paid.*
 
-> Hackathon build, 2026 Bittensor Global Hackathon, Track 1. Everything here was written during the hackathon. **Testnet NetUID: 787**, registered on 25 December 2026 at block 8741403. Three validators, ten miners and a Breaker joined on 29 December. In the first round all three validators gave the same nine packages the same scores, rejected a tenth that was revealed too late, and the nine miners were paid at block 8767616. [Watch it live](https://gymforge.boxd.sh). Everything measured below comes from local chains and simulations unless it says otherwise.
+> Hackathon build, 2026 Bittensor Global Hackathon, Track 1. Everything here was written during the hackathon. **Testnet NetUID: 787**, registered on 25 December 2026 at block 8741403. Three validators, ten miners and a Breaker joined on 29 December, all run by our team. In the first round all three validators gave the same nine packages the same scores, rejected a tenth that was revealed too late, and the nine miners were paid at block 8767616. [Watch it live](https://gymforge.boxd.sh). Everything measured below comes from local chains and simulations unless it says otherwise.
 
 ## The problem
 
@@ -100,7 +100,7 @@ A Breaker submits a constant answer, or a program of at most 1 KB, that passes t
 | 5 | Same task, rewritten from scratch | **Not stopped** | Accepted, and earned 0.8 and 1.4 times the honest average in two runs |
 | 6 | Flood of 20 junk packages from 20 hotkeys | Stopped | A0, A1 and A4: all 20 rejected |
 | 7 | Author who breaks their own environment | Stopped | Payout cap: 88% less income over 60 days |
-| 8 | Validator that copies weights | Loses 24% | Commit-reveal: with it off, the copier loses nothing |
+| 8 | Validator that copies weights | Loses 24% when the miners change every two epochs | Commit-reveal: with it off, the copier loses nothing. Nor does it while weights stand still |
 
 No honest environment was rejected. We recorded it twice. Honest miners received 97% of the emission paid out while under attack both times, and 94.1% and 95.2% in the worst epoch, with attacker 5 in the pool. The runs differ by the luck of the random tasks, so our 95% target is met only some of the time. The clone's share depends on the size of the pool.
 
