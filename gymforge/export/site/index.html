@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gymforge: training tasks for AI, attacked before anyone trusts them</title>
+<meta name="description" content="Gymforge pays people to build training environments for AI, and pays other people to break them. Live on the Bittensor testnet, subnet 787.">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/home.css">
+</head>
+<body>
+<div class="in" id="top"></div>
+<main>
+<div class="in"><h1><span>Training tasks for AI,</span> <span>attacked before anyone trusts them.</span></h1>
+<p class="lead">AI labs train models on tasks marked by a program, the checker. If a wrong answer can fool the checker, the model learns to cheat. Gymforge pays people to build the tasks, and pays other people to find the holes.</p></div>
+<canvas id="gl" role="img" aria-label="Your answer slides into a green machine, the checker. If the checker accepts it, it comes out on the other side and earns the reward."></canvas>
+<div class="stage"><div class="in"><div class="try">
+<label for="a">A warehouse opens with 33948 units. Received 8999, received 4308, shipped 2238. How many at closing?</label>
+<div class="ask"><input id="a" inputmode="numeric" autocomplete="off" maxlength="6" value="50174"><button type="button" data-n="45017">45017</button><button type="button" data-n="50174">50174</button><button type="button" data-n="45018">45018</button></div>
+<p id="why" aria-live="polite"></p></div></div></div>
+
+<section><div class="in"><h2>It earns while it stands. It stops when it breaks.</h2>
+<p class="sub">An environment is one Python file: a generator that makes tasks, and a checker that decides which answers earn the reward.</p>
+<div class="life"><svg viewBox="0 0 1200 240" preserveAspectRatio="none" aria-hidden="true"><path d="M600 212C640 212 640 50 690 50H826l9 24 9-24h44l9 24 9-24h44l9 24 9-24H1010L1002 92l16 26-18 30 14 64H600z" fill="#dcebe3"/><g fill="none" stroke-width="4" vector-effect="non-scaling-stroke" stroke-linejoin="round"><path d="M0 212H600C640 212 640 50 690 50H826l9 24 9-24h44l9 24 9-24h44l9 24 9-24H1010" stroke="#0a6b4a" vector-effect="non-scaling-stroke"/><path d="M1010 50L1002 92l16 26-18 30 14 64" stroke="#cf3517" vector-effect="non-scaling-stroke"/><path d="M1014 212H1200" stroke="#cf3517" stroke-dasharray="3 9" vector-effect="non-scaling-stroke"/></g></svg>
+<span class="y" style="left:58.4%;top:calc(clamp(150px,17vw,240px)*.208 - 38px)">Earning</span><span class="y" style="left:0;bottom:calc(100% - clamp(150px,17vw,240px) + 42px);color:var(--soft)">Not earning yet</span><span class="y" style="left:86.5%;bottom:calc(100% - clamp(150px,17vw,240px) + 42px);color:var(--red)">Earning stops</span>
+<ol class="steps"><li><b>Commit</b>The builder puts a fingerprint of the file on chain.</li><li><b>Reveal</b>Then the file is opened for everyone to read.</li><li><b>Test</b>Public random numbers, which nobody could predict, choose the tasks.</li><li class="on"><b>Accepted</b>It starts earning. A rejected file gets a reason.</li><li class="on"><b>Attacked</b>Breakers hunt for a wrong answer that passes.</li><li class="off"><b>Broken</b>Once a break is confirmed, the Breaker is paid.</li></ol></div></div></section>
+
+<section class="tint"><div class="in"><h2>Five ways to game it, and what stops each one</h2>
+<dl class="cheat">
+<div><dt>Copy another builder’s file</dt><dd>The fingerprint shows who had it first. An exact copy is refused, and so is a file revealed too late.</dd></div>
+<div><dt>Disguise a copy</dt><dd>The novelty test compares code and tasks with every earlier file. Renamed copies, and copies padded with noise, were refused on testnet.</dd></div>
+<div><dt>Write a file that only passes the tests</dt><dd>The test tasks come from public randomness drawn after the file is locked in, so nobody can know them in advance.</dd></div>
+<div><dt>Ship a checker that accepts anything</dt><dd>The soundness test feeds it junk answers. If junk passes, the file is refused.</dd></div>
+<div><dt>Claim a break that is not one</dt><dd>Validators, the computers that re-run every check, must confirm it. Solving a task is not breaking it.</dd></div>
+</dl></div></section>
+
+<section class="proof"><div class="in"><h2>Running now on Bittensor testnet, subnet 787</h2>
+<p class="sub">Bittensor is a blockchain network that pays contributors automatically. Testnet is its practice version. These figures refresh every five minutes.</p>
+<ul class="tiles"><li><div id="t1" style="grid-template-columns:repeat(8,1fr)" aria-hidden="true"></div><p><b id="n1">–</b>accepted</p></li><li><div id="t2" style="grid-template-columns:repeat(2,1fr)" aria-hidden="true"></div><p><b id="n2">–</b>refused, with reasons</p></li><li><div id="t3" aria-hidden="true"></div><p><b id="n3">–</b>broken</p></li></ul>
+<p class="who" id="who"></p>
+<div class="trail"><h3>How the broken one was caught</h3><p>A planted test: we put the flaw in ourselves, to see if the system would find it.</p>
+<ol><li><b>Accepted</b>Our automatic tests missed the flaw.</li><li><b>Claimed</b>A Breaker filed a program that shuffles the digits: 50174 passes when the answer is 45017.</li><li><b>Confirmed</b>Three validators re-ran it and agreed.</li><li><b>Paid</b>The Breaker was paid. The environment never earned anything.</li></ol><p style="margin-top:30px"><a href="breaks.html" style="color:#fff;font-weight:600">Open the full record of this break</a></p></div></div></section>
+
+<section><div class="in"><h2>Five environments you can open</h2><p class="sub">Each one trains a different skill. Try a task, then read its test results, or <a href="environments.html">see them all</a>.</p>
+<ul class="envs" id="envs"></ul></div></section>
+
+<section style="padding-top:0"><div class="in"><h2>Missing a skill? Post a bounty for it.</h2>
+<p class="sub">An AI lab or another subnet names a skill, a minimum quality and an amount. Our first bounty, a demonstration, asked for physics. An AI wrote the winner, resistor-network, for $0.13.</p>
+<div class="scale"><h3>Quality score</h3><div class="rule"><i></i><em class="min">asked for <b>0.60</b></em><em class="got">delivered <b>0.966</b></em></div><div class="ends"><span>0</span><span>1</span></div></div>
+<h3 style="margin-top:clamp(40px,4.5vw,64px);font-size:19px">Where the 0.5 test TAO went</h3><div class="money" aria-hidden="true"><i></i><i></i></div><div class="cash"><div><b>0.475 test TAO</b>to the builder</div><div><b>0.025</b>fee</div></div><p style="margin-top:34px"><a href="bounties.html">See every step of this bounty</a></p></div></section>
+
+<section class="tint"><div class="in"><h2>What is real today, and what is not yet</h2>
+<div class="now"><div><h3>Working on testnet</h3><ul id="yes"></ul></div><div><h3>Not yet</h3><ul id="no"></ul></div></div></div></section>
+
+<section class="ways"><div class="in"><h2><span>Miners build the gyms.</span> <span>Breakers try to cheat them.</span> <span>Only what survives gets paid.</span></h2>
+<ul><li><p>Write one Python file and submit it from the command line.</p><a class="btn" href="build.html">Build an environment</a></li><li><p>Pick an accepted environment and find a wrong answer that passes.</p><a class="btn" href="break.html">Break an environment</a></li><li><p>Name the skill, the minimum quality and the amount.</p><a class="btn" href="bounties.html#post">Post a bounty</a></li></ul></div></section>
+</main>
+<footer id="foot"></footer>
+<script src="data.js"></script><script src="assets/core.js"></script><script src="assets/live.js"></script><script src="assets/chrome.js"></script><script src="assets/home.js"></script>
+</body>
+</html>

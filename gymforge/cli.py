@@ -182,6 +182,8 @@ def dashboard(
     state: Path = typer.Option(Path("validator-state"), exists=True, file_okay=False, help="A validator's state."),
     out: Path = typer.Option(..., help="Where index.html and data.js go."),
     note: str = typer.Option("", help="A sentence to show at the top, for a public page."),
+    site: bool = typer.Option(False, help="Write the whole website, with the dashboard as dashboard.html."),
+    metrics_log: Path = typer.Option(None, help="The log of `gymforge metrics`, for what each round paid."),
     interval: float = typer.Option(0.0, help="Write it again every so many seconds; 0 writes it once."),
 ) -> None:
     """Write the static dashboard for a validator."""
@@ -192,7 +194,7 @@ def dashboard(
 
     while True:
         try:
-            typer.echo(write(state, out, load_config()["a4"]["code_sim_zero"], note))
+            typer.echo(write(state, out, load_config()["a4"]["code_sim_zero"], note, site, metrics_log))
         except (OSError, ValueError, KeyError) as exc:  # the validator may be halfway through a new record
             if not interval:
                 raise

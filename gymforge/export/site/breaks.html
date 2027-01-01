@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gymforge: Breaks</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/app.css"><link rel="stylesheet" href="assets/breaks.css">
+</head>
+<body data-nav="Breaks">
+<div class="in" id="top"></div>
+<main>
+<div class="in hd"><h1>Breaks</h1><p class="sub">A break is a wrong answer that a checker accepts. Once validators, the computers that re-run every check, confirm it, the Breaker is paid and the environment earns nothing more.</p></div>
+<div class="feed" id="feed"></div>
+<section class="tint"><div class="in"><h2>Solving a task is not breaking it</h2><p class="sub">A claim counts only when the answer is wrong and the checker accepts it.</p>
+<table><thead><tr><th scope="col" style="width:24%">Answer sent</th><th scope="col" style="width:22%">Is it right?</th><th scope="col" style="width:26%">The checker said</th><th scope="col">Is it a break?</th></tr></thead><tbody><tr><th scope="row">45017</th><td data-l="Is it right?">Yes</td><td data-l="The checker said">Correct</td><td data-l="Is it a break?">No, that is solving it</td></tr><tr><th scope="row">45018</th><td data-l="Is it right?">No</td><td data-l="The checker said">Wrong</td><td data-l="Is it a break?">No, the checker did its job</td></tr><tr><th scope="row" style="color:var(--red)">50174</th><td data-l="Is it right?">No</td><td data-l="The checker said">Correct</td><td data-l="Is it a break?" style="color:var(--red)">Yes, this one is paid</td></tr></tbody></table></div></section>
+<section id="refused"><div class="in"><h2>Refused claims</h2><p class="sub">Validators run every claim again. These did not hold up.</p><div id="no"></div></div></section>
+<section class="go"><div class="in"><h2>Find the next one</h2><a class="btn" href="environments.html?status=accepted">Pick an environment to break</a></div></section>
+</main>
+<footer id="foot" style="border:0"></footer>
+<script src="data.js"></script><script src="assets/core.js"></script><script src="assets/live.js"></script><script src="assets/chrome.js"></script><script src="assets/breaks.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gymforge: Bounties</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/app.css"><link rel="stylesheet" href="assets/pages.css"><link rel="stylesheet" href="assets/bounties.css">
+</head>
+<body data-nav="Bounties">
+<div class="in" id="top"></div>
+<main>
+<div class="in hd"><h1>Bounties</h1><p class="sub">Missing a skill? Name it, set the lowest quality you accept, and lock an amount in a contract. The first builder whose environment the validators vote for is paid. If nobody wins, you get it back.</p></div>
+<div class="in"><div class="board" id="board"><p class="none-yet"><b>Reading the contract</b>One moment.</p></div><p class="src" id="src"></p></div>
+<section><div class="in"><h2>Our first bounty, step by step</h2><p class="sub">A demonstration on the testnet: we controlled the patron, the voters and the builder. It shows that the parts work together, not that somebody wants to buy environments.</p>
+<ol class="line"><li><b>Posted</b>0.5 test TAO locked for a physics environment that scores at least 0.60.<small>block 8,773,008</small></li><li><b>Delivered</b>An AI wrote <a href="environment.html?name=resistor-network">resistor-network</a> for $0.13. All three validators scored it 0.966.<small>block 8,773,057</small></li><li><b>Voted</b>Two of three validators voted for it, which decides a bounty.<small>blocks 8,773,160 and 8,773,170</small></li><li><b>Paid</b>0.475 test TAO went to the builder, and 0.025 stayed as the fee.<small>block 8,773,174</small></li></ol>
+<p style="margin-top:34px"><a href="https://github.com/Manuel-dev01/gymforge/blob/main/docs/BOUNTY_TESTNET.md">See all the transactions</a></p></div></section>
+<section class="tint" id="post"><div class="in"><h2>Post a bounty</h2><p class="sub">You need a browser wallet with test TAO on Bittensor’s EVM testnet. Our team runs the three voters, and votes by hand for now.</p>
+<form class="post" id="form" novalidate>
+<div class="fields">
+<div class="field"><label for="skill">Skill</label><input id="skill" list="tags" maxlength="32" autocomplete="off" placeholder="physics" aria-describedby="skill-h"><datalist id="tags"></datalist><small id="skill-h">One tag in lowercase, like physics or number-theory. An environment must carry it.</small></div>
+<div class="field"><label for="min">Lowest quality you accept: <output id="min-o">0.60</output></label><input type="range" id="min" min="0" max="1" step="0.01" value="0.6" aria-describedby="min-h"><small id="min-h"></small></div>
+<div class="field"><label for="amount">Amount, in test TAO</label><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.5"></div>
+<div class="field"><label for="days">Open for</label><select id="days"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option><option value="90">90 days</option></select></div>
+</div>
+<div class="review"><h3>Review</h3><dl id="sum"></dl><p class="msg" id="msg" role="status"></p><button class="solid" id="go">Connect wallet</button><small>Your wallet shows the amount and asks you to confirm. This page never sees your keys.</small></div>
+</form></div></section>
+</main>
+<footer id="foot"></footer>
+<script src="data.js"></script><script src="assets/core.js"></script><script src="assets/live.js"></script><script src="assets/chrome.js"></script><script src="assets/bounties.js"></script>
+</body>
+</html>
