@@ -152,7 +152,7 @@ def verify(task: dict, response: str) -> float: ...  # 0.0 to 1.0
 def solve(task: dict) -> str: ...                    # reference answer, never shown to models
 ```
 
-See the 31 packages in [`envs/`](envs) for examples, and run `gymforge assay <dir>` before you submit.
+See the 30 packages in [`envs/`](envs) for examples, and run `gymforge assay <dir>` before you submit.
 
 Or let a model write it. `gymforge forge` turns a [skill brief](gymforge/agents/skill_specs) into a package with any OpenAI-compatible model, runs the Assay in the sandbox, feeds the findings back, and saves only what passes. Set `GF_SMITH_BASE_URL`, `GF_SMITH_API_KEY` and `GF_SMITH_MODEL` first.
 
