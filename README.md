@@ -182,13 +182,16 @@ vf-validate gymforge-taskset --taskset.packages envs --runtime.type subprocess
 
 [`PatronBounty.sol`](contracts/src/PatronBounty.sol) lets anyone lock TAO for an environment with a given skill and minimum score. A majority of a fixed group of validators names the winner, the Smith is paid, and 5% goes to the treasury. A bounty nobody wins returns to the patron. Nobody can pause, change or drain the contract. It is deployed on the Bittensor EVM testnet at `0x1cCd338B218192735F7dB89b13282dE1670877E1`, where [one demonstration bounty has been paid](docs/BOUNTY_TESTNET.md). `scripts/bounty.sh demo` plays a whole bounty on a local EVM chain.
 
-## Dashboard
+## Website and dashboard
+
+[gymforge.boxd.sh](https://gymforge.boxd.sh) is plain HTML and JavaScript without a build step. It reads one file, `data.js`, that is written from a validator's public state every five minutes. Bounties are read straight from the contract.
 
 ```bash
-gymforge dashboard --state DIR --out site     # a static page: pool, emission, novelty map, difficulty, breaks
+gymforge dashboard --state DIR --out site          # one static page: pool, emission, novelty map, difficulty, breaks
+gymforge dashboard --state DIR --out site --site   # the whole website, with that page as dashboard.html
 ```
 
-[`dashboard/`](dashboard) holds the page for the recorded gauntlet. Open `index.html` in a browser.
+The source is in [`gymforge/export/site`](gymforge/export/site). `python scripts/site_samples.py` rewrites the sample tasks after a change to `envs/`. [`dashboard/`](dashboard) holds the page for the recorded gauntlet. Open `index.html` in a browser.
 
 ## Layout
 

@@ -53,7 +53,7 @@ keeps the laptop awake and survives closing the terminal. `status` and `stop` do
 | `tail -1 public/metrics.jsonl` | recent `block`; `last_update` of validators within about 2 tempos |
 | `df -h`, `docker system df` | space left |
 
-`gymforge dashboard --state public/validators/val1 --out public/dashboard` refreshes the public page.
+`gymforge dashboard --state public/validators/val1 --out public --site --metrics-log public/metrics.jsonl` writes the public website. With `--interval 300` it does so every five minutes; the server runs it that way.
 
 ## When something is wrong
 
