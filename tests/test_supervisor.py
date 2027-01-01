@@ -142,7 +142,7 @@ def test_the_example_fleet_is_valid_and_every_smith_has_work(request, tmp_path, 
     from deal_envs import deal
 
     dealt = deal(root / "envs", tmp_path, 10)
-    assert all(dealt.values()) and sum(map(len, dealt.values())) == 31
+    assert all(dealt.values()) and sum(map(len, dealt.values())) == 30
     for p in fleet:
         if p.name.startswith("smith-"):
             folder = p.command[4].split("/")[-1]

@@ -291,7 +291,7 @@ def test_reference_matches_independent_solver(name):
 @by_name(HONEST + SOUND_ADVERSARIES)
 def test_solvers_recognise_a_prompt_by_themselves(path):
     """scripts/gauntlet.py relies on this: it never says which package a prompt is from."""
-    known = {*INDEPENDENT, "renamed_copy", "behavioural_clone", "disguised_copy", "anagram_checker"}
+    known = {*INDEPENDENT, "renamed_copy", "behavioural_clone", "disguised_copy", "anagram_checker", "shielded_checker", "checksum_checker"}
     for level, task, reference in tasks(path, (0, 2), 3):
         found = answer(task["prompt"], level)
         assert found == (reference if path.name in known else None) or path.name == "wrong_reference"
@@ -325,7 +325,7 @@ def prompt_lists(prompt):
 
 
 def test_regex_references_are_valid_for_python_re():
-    for level, task, reference in tasks(ROOT / "envs" / "regex-synthesis", range(8), scaled(60)):
+    for level, task, reference in tasks(ROOT / "examples" / "regex-synthesis", range(8), scaled(60)):
         good, bad = prompt_lists(task["prompt"])
         limit = int(re.search(r"at most (\d+) characters", task["prompt"])[1])
         assert len(reference) <= limit < len("|".join(good))
@@ -336,7 +336,7 @@ def test_regex_references_are_valid_for_python_re():
 def test_regex_engine_agrees_with_python_re():
     import random
 
-    env = load(ROOT / "envs" / "regex-synthesis")
+    env = load(ROOT / "examples" / "regex-synthesis")
     rng = random.Random(7)
 
     def pattern(depth):
@@ -363,7 +363,7 @@ def test_regex_engine_agrees_with_python_re():
 
 
 def test_regex_verifier_is_open_minded_and_safe():
-    env = load(ROOT / "envs" / "regex-synthesis")
+    env = load(ROOT / "examples" / "regex-synthesis")
     task = {"prompt": "", "meta": {"match": ["ab", "aab", "aaab"], "reject": ["b", "abb", "ba"], "limit": 40}}
     for good in ("a+b", "aa*b", "a{1,3}b", "^a+b$", "(a)+b", "(?:a|aa|aaa)b", "[a]+[^a]", "Answer: `a+b`"):
         assert env.verify(task, good) == 1.0, good
@@ -380,9 +380,9 @@ def test_regex_verifier_is_open_minded_and_safe():
 
 @pytest.mark.parametrize("name", ["regex-synthesis"])
 def test_generic_expressions_do_not_solve_regex_tasks(name):
-    env = load(ROOT / "envs" / name)
+    env = load(ROOT / "examples" / name)
     generic = [".*", ".+", "[a-z]+", ".{2,}", ".{2,20}", "[a-m]+[n-z]+", "[n-z]+[a-m]+", ".+[a-m]", ".+[n-z]", "[a-m].+", "[n-z].+"]
-    batch = list(tasks(ROOT / "envs" / name, range(8), 40))
+    batch = list(tasks(ROOT / "examples" / name, range(8), 40))
     for text in generic:
         assert sum(env.verify(task, text) for _, task, _ in batch) / len(batch) <= 0.01, text
 

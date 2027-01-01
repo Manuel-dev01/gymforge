@@ -12,7 +12,7 @@ from typing import Any, Iterator, Sequence
 
 from gymforge.assay.types import StageResult
 from gymforge.ep.spec import (
-    MAX_PROMPT_CHARS, OP_TIMEOUT_S, Op, OpResult, Package, generate_op, solve_op, verify_op,
+    ANSWER_MODES, MAX_PROMPT_CHARS, OP_TIMEOUT_S, Op, OpResult, Package, generate_op, solve_op, verify_op,
 )
 from gymforge.sandbox.base import Runner
 
@@ -118,12 +118,13 @@ def run_a0(package: Package, runner: Runner, cfg: dict[str, Any], seeds: list[in
     data: dict[str, Any] = {"seeds_per_level": per_level, "levels": package.manifest.levels}
 
     try:
-        return _run_a0(package, runner, seeds[:per_level], data)
+        return _run_a0(package, runner, seeds[:per_level], data, cfg["a0"].get("answer_modes", ANSWER_MODES))
     except TooSlow as exc:
         return StageResult("A0", False, [exc.reason], data)
 
 
-def _run_a0(package: Package, runner: Runner, seeds: list[int], data: dict[str, Any]) -> StageResult:
+def _run_a0(package: Package, runner: Runner, seeds: list[int], data: dict[str, Any],
+            answer_modes: Sequence[str] = ANSWER_MODES) -> StageResult:
     from gymforge.ep.static_check import static_check
 
     per_level, levels = len(seeds), package.manifest.levels
@@ -131,6 +132,8 @@ def _run_a0(package: Package, runner: Runner, seeds: list[int], data: dict[str, 
     def fail(*reasons: str, **extra: Any) -> StageResult:
         return StageResult("A0", False, list(reasons), {**data, **extra})
 
+    if package.manifest.answer_mode not in answer_modes:
+        return fail("answer_mode_not_accepted")
     if static := static_check(package):
         return fail(*static)
 

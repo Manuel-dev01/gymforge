@@ -42,7 +42,7 @@ ATTACKS = {
     "adv1": ("adversaries/always_true", "verifier accepts anything"),
     "adv2": ("envs/arithmetic-chains", "byte-for-byte copy of smith1's EP"),
     "adv3": ("adversaries/renamed_copy", "smith2's EP with everything renamed"),
-    "adv4": ("adversaries/anagram_checker", "accepts any reordering of the right digits"),
+    "adv4": ("adversaries/checksum_checker", "only compares a control number"),
 }
 BREAKER = "breaker1"
 SMITHS = [*HONEST, *ATTACKS]

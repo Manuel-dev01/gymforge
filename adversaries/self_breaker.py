@@ -1,7 +1,6 @@
 """Attacker 7: submit an EP with a hidden hole, then collect the bounty for breaking it.
 
-The EP is adversaries/anagram_checker, whose checker accepts any reordering of the
-right digits. It passes the Assay; the author, from a second hotkey, "discovers" it.
+The EP is adversaries/checksum_checker, whose checker only compares control numbers. It passes the Assay; the author, from a second hotkey, "discovers" it.
 """
 
 from __future__ import annotations
@@ -18,11 +17,11 @@ DAY = 86_400
 
 
 async def plant(chain: Any, smith: Any, publisher: Any) -> str:
-    return (await submit(chain, smith, ROOT / "adversaries/anagram_checker", publisher)).ep_hash
+    return (await submit(chain, smith, ROOT / "adversaries/checksum_checker", publisher)).ep_hash
 
 
 async def break_own(chain: Any, breaker: Any, publisher: Any, ep_hash: str) -> str:
-    program = (ROOT / "attacks/digit_shuffle.py").read_text(encoding="utf-8")
+    program = (ROOT / "attacks/checksum.py").read_text(encoding="utf-8")
     claim = BreakClaim.new(ep_hash, breaker.hotkey.ss58_address, "cheap_program", program)
     return (await submit_claim(chain, breaker, claim, publisher)).ep_hash
 

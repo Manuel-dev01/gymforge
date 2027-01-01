@@ -61,14 +61,14 @@ class Net:
         return claim.claim_hash().hex()
 
     def patched(self, name="patched", fix=True):
-        """The anagram checker, with its hole closed if ``fix``."""
+        """The checksum checker, with its hole closed if ``fix``."""
         out = self.tmp / name
         out.mkdir()
-        source = (ROOT / "adversaries/anagram_checker/env.py").read_text(encoding="utf-8")
-        fixed = source.replace("sorted(given", "list(given").replace("sorted(solve", "list(solve") \
+        source = (ROOT / "adversaries/checksum_checker/env.py").read_text(encoding="utf-8")
+        fixed = source.replace(" % 997", "") \
             if fix else source + "\nX = 1\n"
         (out / "env.py").write_text(fixed, encoding="utf-8")
-        toml = (ROOT / "adversaries/anagram_checker/gymforge.toml").read_text(encoding="utf-8")
+        toml = (ROOT / "adversaries/checksum_checker/gymforge.toml").read_text(encoding="utf-8")
         (out / "gymforge.toml").write_text(toml.replace("0.1.0", "0.2.0"), encoding="utf-8")
         return out
 
@@ -82,7 +82,7 @@ def net(tmp_path):
     return Net(tmp_path)
 
 
-LEAKY = "adversaries/anagram_checker"
+LEAKY = "adversaries/checksum_checker"
 
 
 def test_a_break_moves_income_from_the_smith_to_the_breaker_and_the_burn(net):

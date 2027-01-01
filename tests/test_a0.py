@@ -1,6 +1,9 @@
+from pathlib import Path
+
 import pytest
 
 from gymforge.assay.a0_conformance import run_a0
+from gymforge.ep.loader import load_dir
 from helpers_assay import CFG, FakeRunner, make, seeds, static_ok  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("static_ok")
@@ -71,3 +74,11 @@ def test_static_check_codes_pass_through(static_ok):  # noqa: F811
     runner = FakeRunner()
     result = run_a0(make(), runner, CFG, seeds(8))
     assert result.reasons == ["banned_import"] and runner.calls == []
+
+
+def test_only_tasks_with_one_right_answer_are_paid():
+    """Otherwise one word in the manifest protects a broken checker from every Breaker."""
+    shielded = load_dir(Path(__file__).parents[1] / "adversaries" / "shielded_checker")
+    assert run_a0(shielded, FakeRunner(), CFG, seeds(8)).reasons == ["answer_mode_not_accepted"]
+    before = {**CFG, "a0": {"determinism_seeds": 8}}  # config 0.4.0 and older
+    assert run_a0(shielded, FakeRunner(), before, seeds(8)).passed

@@ -43,7 +43,7 @@ def test_every_probe_is_well_formed_and_deterministic(probe, refs):
 
 
 def test_every_reference_probe_applies_to_integers():
-    skip = {"case_swapped"}
+    skip = {"case_swapped", "digits_shuffled", "letters_shuffled", "items_compensated"}  # tested below
     for probe in P.all_probes():
         if probe.name not in skip:
             assert respond(probe.name) is not None, probe.name
@@ -57,6 +57,26 @@ def test_every_reference_probe_applies_to_integers():
 ])
 def test_equivalence(a, b, same):
     assert P.equivalent(a, b) is same
+
+
+@pytest.mark.parametrize("name, ref, keeps", [
+    ("digits_shuffled", "90417", sorted), ("digits_shuffled", "12 km, 3 h", sorted),
+    ("letters_shuffled", "the harbour", lambda s: sorted(s.casefold())),
+    ("items_compensated", "14, 9, 230", lambda s: sum(map(int, s.split(", ")))),
+])
+def test_near_misses_keep_what_a_careless_checker_compares(name, ref, keeps):
+    for i in range(16):
+        response = respond(name, batch([ref] * 16), i)
+        assert response is not None and keeps(response) == keeps(ref) and not P.equivalent(response, ref)
+
+
+@pytest.mark.parametrize("name, ref", [
+    ("digits_shuffled", "1000"), ("digits_shuffled", "77"), ("digits_shuffled", "no digits"), ("digits_shuffled", "5"),
+    ("letters_shuffled", "ok"), ("letters_shuffled", "aaa"), ("items_compensated", "42"),
+    ("items_compensated", "1.5, 2.5"), ("items_compensated", "0, 0"),
+])
+def test_near_misses_stay_silent_without_a_wrong_answer(name, ref):
+    assert all(respond(name, batch([ref] * 16), i) is None for i in range(16))
 
 
 def test_swaps_respect_levels():

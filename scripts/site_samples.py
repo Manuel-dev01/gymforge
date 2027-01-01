@@ -17,7 +17,8 @@ sys.path.insert(0, str(ROOT))
 from gymforge.export.episode import load_package  # noqa: E402
 
 OUT = ROOT / "gymforge/export/site/assets/samples.js"
-FOLDERS = [*sorted((ROOT / "envs").iterdir()), ROOT / "examples/forged/resistor-network", ROOT / "adversaries/anagram_checker"]
+FOLDERS = [*sorted((ROOT / "envs").iterdir()), ROOT / "examples/forged/resistor-network",
+           ROOT / "examples/regex-synthesis", ROOT / "adversaries/anagram_checker"]
 
 
 def circuit(edges, a="A", b="B"):

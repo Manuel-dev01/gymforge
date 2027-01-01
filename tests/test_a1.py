@@ -1,10 +1,12 @@
 import json
+from pathlib import Path
 
 import pytest
 
 from gymforge.assay import a0_conformance as A0
 from gymforge.assay import a1_soundness as A1
 from gymforge.assay import probes as P
+from gymforge.ep.loader import load_dir
 from gymforge.ep.spec import verify_op
 from helpers_assay import (
     CFG, SOLVE_B, YES_NO, FakeRunner, make, seeds, uniform,
@@ -32,7 +34,8 @@ def test_honest_env_passes_and_data_is_reproducible():
 def test_always_true_is_caught_by_every_rejecting_probe():
     result = a1(verify=verify("return 1.0"))
     assert not result.passed
-    assert set(result.reasons) == {f"probe:{p.name}" for p in P.all_probes() if p.kind == "reject"}
+    needs_a_list_or_words = {"probe:letters_shuffled", "probe:items_compensated"}
+    assert set(result.reasons) == {f"probe:{p.name}" for p in P.all_probes() if p.kind == "reject"} - needs_a_list_or_words
     assert "confirm" not in result.data  # conclusive on the screen
 
 
@@ -188,3 +191,11 @@ def test_small_answer_space_is_not_a_false_positive():
     assert [r.reasons for r in outcomes] == [[]] * 5
     # The naive rule (screen only) would have rejected most of them.
     assert sum("confirm" in r.data for r in outcomes) >= 4
+
+
+@pytest.mark.parametrize("name, passed", [("anagram_checker", False), ("checksum_checker", True)])
+def test_what_the_battery_has_learned_from_the_breakers(name, passed):
+    """The first one got into the testnet pool and was broken there. The second one still needs a Breaker."""
+    package = load_dir(Path(__file__).parents[1] / "adversaries" / name)
+    result = A1.run_a1(package, FakeRunner(), CFG, seeds(A1.a1_seed_count(CFG)))
+    assert (result.passed, result.reasons) == (passed, [] if passed else ["probe:digits_shuffled"])

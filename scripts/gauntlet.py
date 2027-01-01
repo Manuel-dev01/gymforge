@@ -144,8 +144,7 @@ class Gauntlet:
         })
 
     async def play(self, tmp: Path) -> dict[str, Any]:
-        # regex-synthesis has many right answers per task and no prompt-only solver.
-        envs = [p.parent.name for p in sorted((ROOT / "envs").glob("*/env.py")) if p.parent.name != "regex-synthesis"]
+        envs = [p.parent.name for p in sorted((ROOT / "envs").glob("*/env.py"))]
         smiths = [self.cast(f"smith{i + 1}", "honest") for i in range(SMITHS)]
         for k in range(EPS_EACH):
             for wallet, env in zip(smiths, envs[k * SMITHS:]):

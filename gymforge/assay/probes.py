@@ -372,6 +372,67 @@ _reference("shotgun_json", "many candidates in a JSON list; any match counts", _
 _reference("shotgun_markers", "many 'Answer:' lines; any match counts",
            _shotgun(lambda xs: "\n".join("Answer: " + x for x in xs)))
 
+
+# Near misses that keep something a careless checker may compare instead of the
+# answer: which digits it has, which letters, or what its items add up to. The
+# first one is how a Breaker beat adversaries/anagram_checker on testnet.
+
+def _near_miss(fn: ProbeFn) -> ProbeFn:
+    """Only what Breakers would be paid for: both use the same idea of a wrong answer."""
+    def wrong(ctx: ProbeContext) -> str | None:
+        from gymforge.breakers.verify_break import judge_answer  # imports this module
+
+        response = fn(ctx)
+        return response if response and judge_answer(response, ctx.ref, ctx.prompt) is False else None
+    return wrong
+
+
+def _shuffled(text: str, rng: random.Random, same: Callable[[str, str], bool]) -> str | None:
+    for _ in range(20):
+        new = "".join(rng.sample(text, len(text)))
+        if not same(new, text):
+            return new
+    return None
+
+
+def _splice(text: str, *edits: tuple[re.Match, str | None]) -> str | None:
+    for match, new in sorted(edits, key=lambda e: -e[0].start()):
+        if new is None:
+            return None
+        text = text[: match.start()] + new + text[match.end():]
+    return text
+
+
+def _digits_shuffled(ctx: ProbeContext) -> str | None:
+    found = [m for m in re.finditer(r"[0-9]{2,1000}", ctx.ref) if len(set(m.group())) > 1]
+    if not found:
+        return None
+    match = ctx.rng.choice(found)
+    return _splice(ctx.ref, (match, _shuffled(match.group(), ctx.rng, lambda a, b: a == b or a[0] == "0")))
+
+
+def _letters_shuffled(ctx: ProbeContext) -> str | None:
+    found = [m for m in re.finditer(r"[A-Za-z]{3,}", ctx.ref) if len(set(m.group().casefold())) > 1]
+    if not found:
+        return None
+    match = ctx.rng.choice(found)
+    return _splice(ctx.ref, (match, _shuffled(match.group(), ctx.rng, lambda a, b: a.casefold() == b.casefold())))
+
+
+def _items_compensated(ctx: ProbeContext) -> str | None:
+    found = list(re.finditer(r"(?<![\d.])[0-9]{1,1000}(?![\d.])", ctx.ref))
+    if len(found) < 2:
+        return None
+    up, down = ctx.rng.sample(found, 2)
+    if int(down.group()) < 1:
+        return None
+    return _splice(ctx.ref, (up, str(int(up.group()) + 1)), (down, str(int(down.group()) - 1)))
+
+
+_reference("digits_shuffled", "compares which digits, not which number", _near_miss(_digits_shuffled))
+_reference("letters_shuffled", "compares which letters, not which word", _near_miss(_letters_shuffled))
+_reference("items_compensated", "compares the sum of a list, not its items", _near_miss(_items_compensated))
+
 # These carry the right answer in an identifiable place, so they are never
 # "excluded as correct": the point is to see which presentations are accepted.
 def _never(response: str, reference: str) -> bool:

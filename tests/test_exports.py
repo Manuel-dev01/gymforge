@@ -15,7 +15,7 @@ from gymforge.export.episode import EpisodeError, Episodes, export_runner, load_
 from gymforge.export.hf_dump import SECRET_COLUMNS, dump, rows_of, seeds_for  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-ENVS = [ROOT / "envs" / n for n in ("modular-arithmetic", "interval-scheduling", "regex-synthesis")]
+ENVS = [ROOT / n for n in ("envs/modular-arithmetic", "envs/interval-scheduling", "examples/regex-synthesis")]
 
 
 def test_an_episode(tmp_path):
@@ -64,7 +64,7 @@ def test_dataset(tmp_path):
 
     # A train row is enough to rebuild its task and to check its answer.
     row = train[7]
-    ep = Episodes(load_dir(ROOT / "envs" / row["env"]), FakeRunner())
+    ep = Episodes(load_dir(next(p for p in ENVS if p.name == row["env"])), FakeRunner())
     task = ep.task(int(row["seed"]), row["level"])
     assert task == {"prompt": row["prompt"], "meta": json.loads(row["meta"])}
     assert ep.score(task, row["answer"]) == 1.0
@@ -78,7 +78,7 @@ def test_dataset(tmp_path):
     assert not any(k["seed"].encode() in published for k in keys.values())
     assert not {r["prompt"] for r in train} & {r["prompt"] for r in sealed}
     for row in sealed:  # and the key opens it
-        ep = Episodes(load_dir(ROOT / "envs" / row["env"]), FakeRunner())
+        ep = Episodes(load_dir(next(p for p in ENVS if p.name == row["env"])), FakeRunner())
         assert ep.task(int(keys[row["id"]]["seed"]), row["level"])["prompt"] == row["prompt"]
     assert hashlib.sha256(key_file.read_bytes()).hexdigest() in (out / "README.md").read_text("utf-8")
 

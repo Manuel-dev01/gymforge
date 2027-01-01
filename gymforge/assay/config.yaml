@@ -1,6 +1,6 @@
 # Assay thresholds. Bump config_version on ANY change: scores are only
 # reproducible together with the config that produced them.
-config_version: "0.4.0"
+config_version: "0.5.0"
 
 seeds:
   reveal_s: 600            # the reveal must be on chain this soon after the commit
@@ -12,6 +12,7 @@ limits:                    # seconds of sandbox time, counted by the harness
 
 a0:
   determinism_seeds: 8     # per level
+  answer_modes: [unique]   # with several right answers nobody can prove that an accepted one is wrong
 
 a1:
   tasks: 64                # spread round-robin across levels
