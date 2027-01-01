@@ -54,9 +54,11 @@ const name = face(5.5, .8, 130, (x, w, h) => write(x, 'The checker', w / 2, h * 
 // The answer: a thick white tile that carries its number.
 const TW = 5, TH = 3.05, T = new THREE.Group(); S.add(T); const body = M('#fbfcfb', { roughness: .45, clearcoat: .4, clearcoatRoughness: .25, envMapIntensity: .58 }); add(T, rbox(TW, TH, .66, .5, .1), body, 0, 0, 0);
 const num = face(4.8, 2.9, 130, (x, w, h, n = code, note = '', col = '#0e1f18') => { const s = n.length > 5 ? 1.25 : 1.5; write(x, n, w / 2, note ? 1.68 : 1.98, s, '#0e1f18', 600, '-0.05em'); if (note) { write(x, note, w / 2, 2.43, .56, col, 600, '-0.02em'); } }); num.position.z = .345; T.add(num);
-let W, H, ready = false, key = '', sk = ''; const size = () => { const c = $('#gl'); W = c.clientWidth; H = c.clientHeight; R.setPixelRatio(Math.min(2, devicePixelRatio)); R.setSize(W, H, false); cam.aspect = W / H; }; addEventListener('resize', size); size(); document.fonts.load('600 40px Host').catch(() => {});
+let W, H, ready = false, key = '', sk = '', rest0 = ''; const size = () => { const c = $('#gl'); rest0 = ''; W = c.clientWidth; H = c.clientHeight; R.setPixelRatio(Math.min(2, devicePixelRatio)); R.setSize(W, H, false); cam.aspect = W / H; }; addEventListener('resize', size); size(); document.fonts.load('600 40px Host').catch(() => {});
 Core.loop(t => { if ($('#gl').getBoundingClientRect().bottom < 0) return;
   if (!ready && document.fonts.check('600 40px Host')) { ready = true; paints.forEach(f => f()); }
+  // Once the answer has settled and the pointer rests, nothing changes, so nothing is drawn.
+  const now = [mouse.sx.toFixed(3), mouse.sy.toFixed(3), ready, code, st.valid].join(), calm = t - sent > 4; if (calm && now === rest0) return; rest0 = calm ? now : '';
   const phone = W < 820, vw = phone ? 20 : Math.max(clamp(W / 46, 24, 33), 6.75 * W / H), vh = vw * H / W, rest = phone ? 6.9 : Math.min(vw * .335, 10.6), el = still.matches ? 99 : t - sent, inn = clamp(el / 1.05), out = clamp((el - 1.75) / 1.15), e = 1 - (1 - out) ** 3;
   const from = -vw / 2 - TW, a = inn * inn * (3 - 2 * inn), x = out <= 0 ? lerp(from, 0, a) : st.pass ? lerp(0, rest, e) : lerp(0, -rest, e);
   T.visible = st.valid; T.position.set(x, .5 + TH / 2, 0);
