@@ -44,6 +44,8 @@ def fetch_package(url: str, allow_local: bool = False, transport=None) -> bytes:
         raise FetchError("bad_url") from exc
     if not host or parts.username or parts.password:
         raise FetchError("bad_url")
+    if not url.isascii() or not url.isprintable():  # urlsplit drops tabs and newlines, httpx refuses the rest
+        raise FetchError("bad_url")
     if parts.scheme != "https" and not (allow_local and parts.scheme == "http"):
         raise FetchError("https_required")
     port = port or (443 if parts.scheme == "https" else 80)
@@ -70,5 +72,7 @@ def fetch_package(url: str, allow_local: bool = False, transport=None) -> bytes:
                     if time.monotonic() > deadline:
                         raise FetchError("too_slow")
                 return bytes(body)
-    except httpx.HTTPError as exc:
+    except FetchError:
+        raise
+    except Exception as exc:  # the URL is a stranger's: whatever it provokes is a failed download, never ours
         raise FetchError(f"transport:{type(exc).__name__}") from exc

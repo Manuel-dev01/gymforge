@@ -155,6 +155,46 @@ def test_unreachable_package_is_retried_then_rejected(net):
     asyncio.run(go())
 
 
+@pytest.mark.parametrize("who", ["smith", "breaker"])
+def test_a_hostile_url_cannot_stop_the_weights(net, who):
+    """With ``https://host/\\x01`` one submission used to end every step before the weights."""
+    async def go():
+        good, wallet, url = net.make("good"), mock_wallet("c"), "https://203.0.113.9/\x01"
+        await net.submit("a", good)
+        if who == "smith":
+            bad = await net.submit("b", net.make("trap"), url=url)
+        else:
+            bad = "ab" * 32
+            at = await net.chain.commit_hash(wallet, bad, mechid=1)
+            await net.chain.publish(wallet, Reveal(bad, at, url), mechid=1)
+        val = net.validator(fetch=lambda u: net.files[u] if u != url else v.fetch_package(u))
+        for _ in range(v.MAX_FETCH_ATTEMPTS):
+            assert (await val.step())[0] == {2: 1.0}
+        rec = (val.records if who == "smith" else val.breaks)[bad]
+        assert (rec.status, rec.reasons) == ("rejected", ["fetch:bad_url"])
+
+    asyncio.run(go())
+
+
+def test_an_unforeseen_error_costs_one_submission_not_the_step(net, monkeypatch):
+    async def go():
+        await net.submit("a", net.make("good"))
+        odd = await net.submit("b", net.make("odd"))
+        admit = v.Validator.admit
+
+        def fragile(self, sub):
+            if sub.ep_hash == odd:
+                raise KeyError("nobody foresaw this")
+            return admit(self, sub)
+
+        monkeypatch.setattr(v.Validator, "admit", fragile)
+        val = net.validator()
+        assert (await val.step())[0] == {2: 1.0}
+        monkeypatch.undo()
+
+    asyncio.run(go())
+
+
 def test_beacon_outage_defers_instead_of_rejecting(net):
     async def go():
         def down(rnd):

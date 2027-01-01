@@ -16,7 +16,8 @@ def serve(status=200, body=b"tar", headers=None):
 
 @pytest.mark.parametrize(
     "url",
-    ["http://example.org/a", "file:///etc/passwd", "https://user:pw@example.org/", "https://", "https://[bad/"],
+    ["http://example.org/a", "file:///etc/passwd", "https://user:pw@example.org/", "https://", "https://[bad/",
+     "https://example.org/\x01", "https://example.org/a\nb", "https://ex\u00e4mple.org/", "https://example.org/\ud800"],
 )
 def test_bad_urls(url):
     with pytest.raises(f.FetchError):
@@ -37,6 +38,15 @@ def test_connects_to_vetted_ip(monkeypatch):
     assert f.fetch_package("https://example.org/p.tar?x=1", transport=transport) == b"tar"
     assert seen[0].url.host == "93.184.216.34" and seen[0].headers["host"] == "example.org"
     assert seen[0].extensions["sni_hostname"] == "example.org"
+
+
+def test_whatever_goes_wrong_is_a_failed_download(monkeypatch):
+    def explode(request):
+        raise RuntimeError("nobody foresaw this")
+
+    monkeypatch.setattr(f, "_public_ip", lambda host, port: "93.184.216.34")
+    with pytest.raises(f.FetchError, match="transport:RuntimeError"):
+        f.fetch_package("https://example.org/x", transport=httpx.MockTransport(explode))
 
 
 def test_limits_and_redirects():

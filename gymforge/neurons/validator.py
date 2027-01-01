@@ -569,8 +569,20 @@ class Validator:
         done = {h for h, r in self.records.items() if r.sound or r.status != "pending"}
         subs = await self.chain.submissions(skip=done, mechid=SMITH_MECH, reveal_s=self._reveal_s)
         # Identify everything first, so a copy is recognised whatever order it is seen in.
-        packages = [await asyncio.to_thread(self.admit, sub) for sub in subs]
+        packages = [await asyncio.to_thread(self._guarded, self.admit, sub) for sub in subs]
         await self._parallel(self.evaluate, [(s, p) for s, p in zip(subs, packages) if p is not None])
+
+    @staticmethod
+    def _guarded(work: Callable[..., Any], item: Any) -> Any:
+        """One submission that trips an error nobody foresaw stays pending. It must never stop
+        the others, or the weights: anybody can put a submission on the chain."""
+        try:
+            return work(item)
+        except OUTAGE as exc:  # our fault, not the miner's
+            log.warning("no verdict on %s, retrying next step: %s", item.ep_hash[:12], exc)
+        except Exception:
+            log.exception("unexpected error on %s, retrying next step", item.ep_hash[:12])
+        return None
 
     async def _parallel(self, work: Callable[..., None], jobs: list[tuple[Any, ...]]) -> None:
         slots = asyncio.Semaphore(self.concurrency)
@@ -586,6 +598,8 @@ class Validator:
                 except OUTAGE as exc:
                     # Our fault, not the Smith's: stay pending, and don't hold up the others.
                     log.warning("no verdict on %s, retrying next step: %s", job[0].ep_hash[:12], exc)
+                except Exception:
+                    log.exception("unexpected error on %s, retrying next step", job[0].ep_hash[:12])
 
         await asyncio.gather(*map(one, jobs))
 
@@ -595,10 +609,7 @@ class Validator:
             if time.monotonic() > self._deadline:
                 self.backlog += 1
                 continue
-            try:
-                await asyncio.to_thread(self.judge, sub)
-            except OUTAGE as exc:
-                log.warning("no verdict on claim %s, retrying next step: %s", sub.ep_hash[:12], exc)
+            await asyncio.to_thread(self._guarded, self.judge, sub)
 
     async def _retest_due(self) -> None:
         blocks = self.cfg["score"]["epoch_blocks"]
