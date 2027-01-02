@@ -1,6 +1,6 @@
 # Assay thresholds. Bump config_version on ANY change: scores are only
 # reproducible together with the config that produced them.
-config_version: "0.5.0"
+config_version: "0.6.0"
 
 seeds:
   reveal_s: 600            # the reveal must be on chain this soon after the commit
@@ -9,6 +9,7 @@ seeds:
 limits:                    # seconds of sandbox time, counted by the harness
   package_s: 300           # one package, A0 to A4; ours take 3 to 10
   claim_s: 300             # one break claim, or one known break tried on a new package
+  cross_s: 60              # one earlier solver on the tasks of a new package
 
 a0:
   determinism_seeds: 8     # per level
@@ -39,6 +40,11 @@ a4:
   distance: calibrated     # "spec" = min(d_behav, d_embed), which cannot tell honest EPs from clones
   code_sim_zero: 0.8
   centroid_prompts: 32
+  max_hidden_share: 0.5    # of the data in meta that the prompt doesn't show, and of the prompt's
+                           # numbers that meta doesn't hold in one piece; both in characters
+  cross_solve:             # does an earlier package's solver get the new tasks right?
+    ignore_below: 0.1      # share of the tasks that may be luck
+    copy_from: 0.5         # from here on it is the same task: novelty 0
 
 score:
   gamma: 0.5

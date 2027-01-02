@@ -24,6 +24,8 @@ const Live = (() => {
     if (dup) { const o = eps.find(x => x.ep_hash.startsWith(dup.slice(13))); return `Exact copy of ${o ? name(o) : 'an earlier file'}`; }
     if (r.includes('A0:answer_mode_not_accepted')) return 'More than one right answer, so a break could not be proven';
     if (r.includes('A4:novelty:code_copy')) return 'Copied code';
+    if (r.includes('A4:novelty:solved_by_earlier')) return 'An earlier file already solves its tasks';
+    if (r.includes('A4:novelty:hidden_data')) return 'Its task data is hidden or encoded';
     if (r.includes('A4:novelty:same_task')) return 'Same task as an existing one';
     return r.length ? esc(r.slice(0, 3).join(', ')) : 'No reason given';
   }

@@ -179,7 +179,7 @@ def test_copies_are_rejected_in_commit_order_even_if_the_original_shows_up_late(
     tar.write_bytes(data)
     down["on"] = False
     assert step(val)[0] == {A: 1.0}
-    assert val.records[copy_].status == "rejected" and val.records[copy_].reasons == ["A4:novelty:code_copy"]
+    assert val.records[copy_].status == "rejected" and val.records[copy_].reasons == ["A4:novelty:code_copy", "A4:novelty:solved_by_earlier"]
     report = AssayReport.from_json((net.tmp / "state" / "reports" / f"{copy_}.json").read_text())
     assert report.verdict == "rejected" and report.stages_run == ["A0", "A1", "A4"]
 
@@ -212,7 +212,7 @@ def test_a_patch_must_fix_the_hole_and_come_from_the_author(net):
     stolen = net.smith(C, net.patched("theft"))
     assert step(val)[0] == {OWNER: 1.0}
     assert val.records[cosmetic].reasons == ["A4:patch:still_broken"]
-    assert val.records[stolen].reasons == ["A4:novelty:code_copy"]
+    assert val.records[stolen].reasons == ["A4:novelty:code_copy", "A4:novelty:solved_by_earlier"]
 
 
 def test_simulated_panel_runs_every_stage_and_says_it_is_simulated(tmp_path):

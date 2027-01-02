@@ -61,6 +61,14 @@ def _summary(report: "AssayReport", worst: int = 8) -> str:
     for stage in report.stages:
         for code, detail in stage.data.get("errors", {}).items():
             lines.append(f"  {code}: {_ascii(detail)}")
+        if stage.stage == "A4":
+            for key, text in (("hidden_share", "of meta is not in the prompt"), ("broken_up_share", "of the prompt's numbers are not in meta in one piece")):
+                if stage.reasons == ["novelty:hidden_data"]:
+                    lines.append(f"  {stage.data[key]:.0%} {text}")
+            if near := stage.data.get("nearest"):
+                lines.append(f"  novelty {stage.data['novelty']:.2f}; nearest package: {_ascii(near.get('name', near['ep_hash'][:16]))}")
+            if old := stage.data.get("solved_by_earlier"):
+                lines.append(f"  solve() of {_ascii(old.get('name', old['ep_hash'][:16]))} gets {old['solved']} of {old['tasks']} tasks right")
         probes = stage.data.get("probes")
         if not probes:
             continue
@@ -89,10 +97,11 @@ def assay(
     json_out: bool = typer.Option(False, "--json", help="Print the full report as JSON."),
     insecure_dev: bool = typer.Option(False, "--insecure-dev", help="Allow the unsandboxed runner."),
     rnd: int = typer.Option(1, "--round", min=1, help="Offline pseudo-beacon round; change it for new seeds."),
+    against: Path = typer.Option(None, exists=True, file_okay=False, help="Folder of packages to compare with, as if they were committed earlier."),
 ) -> None:
     """Self-check a package offline. Exits 1 if it is rejected, 2 if it could not be assayed."""
     from gymforge.assay.config import load_config
-    from gymforge.assay.pipeline import assay as run_assay
+    from gymforge.assay.full import assay_at_home
     from gymforge.ep.loader import load_dir, package_hash
     from gymforge.ep.spec import EPError
     from gymforge.sandbox.base import SandboxError
@@ -100,10 +109,11 @@ def assay(
 
     try:
         package = load_dir(path)
-        report = run_assay(
-            package, runner=get_runner(allow_insecure=insecure_dev), cfg=load_config(),
+        others = sorted(p.parent for p in against.glob("*/env.py")) if against else []
+        report = assay_at_home(
+            package, [load_dir(p) for p in others if p.resolve() != path.resolve()], runner=get_runner(allow_insecure=insecure_dev), cfg=load_config(),
             signature=offline_signature(rnd), ep_hash=package_hash(package, OFFLINE_HOTKEY),
-            drand_round=rnd, hotkey=OFFLINE_HOTKEY, commit_block=None, beacon=OFFLINE_BEACON,
+            drand_round=rnd, hotkey=OFFLINE_HOTKEY, commit_block=0, beacon=OFFLINE_BEACON,
         )
     except (EPError, SandboxError) as exc:
         raise _die(str(exc)) from exc

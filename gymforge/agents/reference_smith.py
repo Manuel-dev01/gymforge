@@ -32,7 +32,7 @@ import yaml
 
 from gymforge.assay.a2_learnability import extract_answer
 from gymforge.assay.a3_consensus import normalize_answer
-from gymforge.assay.pipeline import assay
+from gymforge.assay.full import assay_at_home
 from gymforge.ep.loader import load_dir, package_hash
 from gymforge.ep.spec import EPError, Package, generate_op, solve_op
 from gymforge.ep.static_check import LIBRARIES
@@ -145,6 +145,7 @@ Rules
 - Python 3.12, standard library plus {", ".join(sorted(LIBRARIES))}. No file, network, process or introspection modules, no eval/exec/compile/open/getattr, no names with double underscores.
 - Deterministic: all randomness comes from random.Random(f"<name>:{{seed}}:{{level}}"). Never iterate over a set of strings, never read the clock.
 - meta survives a round trip through JSON. solve and verify use only the task, never global state.
+- meta holds the data of the prompt as the prompt shows it: no seed, no answer, nothing encoded, every number in one piece.
 - The prompt alone determines the answer. Spell every rule out. It asks for a final line "Answer: <...>".
 - Level 0 is easy for a small model, level 7 defeats the best one, and difficulty rises at every level.
 - Answers vary: hardly ever the same answer for two seeds, never yes/no, never a one-digit number.
@@ -178,6 +179,8 @@ def _explain(report: Any) -> list[str]:
     """Assay findings in words a model can act on."""
     out = []
     for stage in report.stages:
+        if "novelty:hidden_data" in stage.reasons:
+            out.append("meta must hold the data of the prompt as the prompt shows it: nothing hidden, every number in one piece")
         out += [f"{stage.stage} failed: {code}" for code in stage.reasons]
         out += [f"{code}: {str(detail)[:300]}" for code, detail in stage.data.get("errors", {}).items()]
         if top := stage.data.get("top_offender"):
@@ -216,8 +219,8 @@ def mark(reply: str, runner: Runner, cfg: Mapping[str, Any], reader: ChatModel |
             return draft
     # Fresh random seeds each time, so a package can't be tuned to the ones it was marked on.
     signature = secrets.token_bytes(48)
-    report = assay(package, runner=runner, cfg=cfg, signature=signature, ep_hash=package_hash(package, "draft"),
-                   drand_round=1, hotkey="draft", commit_block=None, beacon="local random seeds")
+    report = assay_at_home(package, runner=runner, cfg=cfg, signature=signature, ep_hash=package_hash(package, "draft"),
+                           drand_round=1, hotkey="draft", commit_block=0, beacon="local random seeds")
     draft.problems = [] if report.accepted else _explain(report)
     if not draft.problems and reader:
         draft.problems = second_reader(package, runner, reader)

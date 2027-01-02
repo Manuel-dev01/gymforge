@@ -19,6 +19,9 @@ module therefore deviates from the SPEC in four ways:
   4. d_embed' is also capped by the share of the earlier EP's fixed wording that the
      new prompts don't contain. Cosine distance alone can be bought with padding.
 
+This compares looks. Whether an earlier EP's solver also solves the new tasks, which no change
+of looks can hide, is asked in cross_solve.py and lowers N further.
+
 Config key a4.distance: "calibrated" (default) or "spec". Both values of N are
 always reported. An EP's score is its smallest N over all earlier EPs.
 """
@@ -357,6 +360,7 @@ class Fingerprint:
     panel_version: str
     simulated: bool
     template: tuple[int, ...] = ()
+    layout: Any = None  # of the tasks' meta, see cross_solve.py; None: fingerprint of an earlier version
 
     def precedes(self, other: "Fingerprint") -> bool:
         """Commit order. Within a block the extrinsic index decides, or the EP hash
@@ -394,7 +398,7 @@ def _resample(row: Sequence[float], points: int = GRID) -> list[float]:
 
 
 def build_fingerprint(
-    package: Package, inputs: FingerprintInputs, embedder: Embedder | None = None
+    package: Package, inputs: FingerprintInputs, embedder: Embedder | None = None, layout: Any = None,
 ) -> Fingerprint:
     embedder = embedder or HashedNgramEmbedder()
     shingles = code_shingles(package.source)
@@ -414,6 +418,7 @@ def build_fingerprint(
         panel_version=inputs.panel_version,
         simulated=inputs.simulated,
         template=template_words(inputs.prompts),
+        layout=layout,
     )
 
 

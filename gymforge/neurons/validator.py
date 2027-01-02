@@ -7,8 +7,9 @@ recompute a report.
 One step:
   1. Smith reveals (mechanism 0) are fetched and assessed in parallel, A0 to A3.
   2. Break claims (mechanism 1) are judged in commit order.
-  3. Novelty (A4) is decided for all sound EPs in commit order. An EP by the same
-     Smith that matches one of their own BROKEN EPs is a patch: it must withstand
+  3. Novelty (A4) is decided for all sound EPs in commit order. The solvers of earlier
+     EPs are tried on each one's tasks: what they can solve is not new. An EP by the
+     same Smith that matches one of their own BROKEN EPs is a patch: it must withstand
      the breaks of its predecessor, and earns at the fragility discount. Every EP
      must withstand the breaks of others that were claimed before it was committed.
   4. Accepted EPs whose turn it is are re-tested on the current model panel.
@@ -22,8 +23,10 @@ import asyncio
 import json
 import logging
 import os
+import threading
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from hashlib import sha256
 from pathlib import Path
@@ -32,7 +35,8 @@ from typing import Any, Callable, Iterable
 from gymforge.assay.a0_conformance import TooSlow
 from gymforge.assay.a4_novelty import Fingerprint, NoveltyIndex, compare, run_a4
 from gymforge.assay.config import config_digest, load_config
-from gymforge.assay.full import assess, conclude, make_panel, score_of
+from gymforge.assay.cross_solve import add_to_novelty, cross_solve, fits, layouts_of, share_kept
+from gymforge.assay.full import NoveltyTasks, assess, conclude, make_panel, novelty_tasks, score_of
 from gymforge.assay.report import AssayReport
 from gymforge.assay.retest import Retest, due_epoch, run_retest, saturation_of
 from gymforge.assay.score import BURN, Break, EPEntry, Settlement, settle_epoch
@@ -47,6 +51,7 @@ from gymforge.neurons.fetch import FetchError, fetch_package
 from gymforge.panel.cache import TranscriptCache
 from gymforge.panel.client import PanelUnavailable
 from gymforge.sandbox.base import Runner, SandboxError
+from gymforge.sandbox.metered import metered
 
 log = logging.getLogger("gymforge.validator")
 
@@ -83,6 +88,9 @@ class EPRecord:
     novelty: float | None = None
     predecessor: str | None = None  # the broken EP that this one patches
     withstood: dict[str, bool | None] = field(default_factory=dict)  # breaks replayed on it; None: owed
+    # Earlier EPs whose solver was tried on its tasks: how many it solved, and how they were
+    # handed over (see cross_solve.py); None: owed.
+    crossed: dict[str, dict[str, Any] | None] = field(default_factory=dict)
     decided_block: int = 0  # basis block of the first weights that took the verdict into account
     recheck: bool = False  # judged under earlier rules; that verdict counts until the new one is in
 
@@ -136,6 +144,9 @@ class Validator:
         self.breaks: dict[str, BreakRecord] = {}
         self.retests: dict[str, Retest] = {}
         self._prints: dict[str, Fingerprint] = {}
+        self._layouts: dict[str, Any] = {}  # of EPs whose fingerprint is older than cross-solving
+        self._rounds: dict[int, bytes] = {}  # drand signatures
+        self._fits: dict[tuple[str, str], bool] = {}  # earlier EP, later EP: does the data fit?
         self._dirty = True  # novelty has to be decided again
         self.weight_log: list[dict[str, Any]] = []
         self._saved_at = 0  # block of the last finished step
@@ -248,7 +259,9 @@ class Validator:
 
     def _signature(self, commit_time: float) -> tuple[int, bytes]:
         rnd = drand.evaluation_round(commit_time, self.cfg["seeds"]["delay_s"])
-        return rnd, self.beacon(rnd)
+        if rnd not in self._rounds:
+            self._rounds[rnd] = self.beacon(rnd)
+        return rnd, self._rounds[rnd]
 
     def evaluate(self, sub: Submission, package: Package) -> None:
         """A0 to A3 for one admitted package. Raises one of OUTAGE to be tried again later."""
@@ -292,7 +305,8 @@ class Validator:
                 self._package(rec.ep_hash),
             )
             self._prints.pop(rec.ep_hash, None)
-            rec.withstood = {}
+            self._fits = {pair: fit for pair, fit in self._fits.items() if rec.ep_hash not in pair}
+            rec.withstood, rec.crossed = {}, {}
         rec.recheck = False
 
     def _report_path(self, rec: EPRecord) -> Path:
@@ -430,6 +444,84 @@ class Validator:
 
     # -- novelty -------------------------------------------------------------
 
+    def _tasks_of(self, rec: EPRecord) -> NoveltyTasks:
+        package = self._package(rec.ep_hash)
+        runner = metered(self.runner, self.cfg, "package_s")
+        tasks = novelty_tasks(package, runner, self.cfg, self._signature(rec.commit_time)[1], bytes.fromhex(rec.ep_hash))
+        if isinstance(tasks, str):  # A0, A1 and A4 had no such trouble, so a busy host is the likelier cause
+            raise SandboxError(f"{rec.ep_hash[:12]}: {tasks}")
+        return tasks
+
+    def _layout(self, rec: EPRecord) -> Any:
+        """None if it can't be told right now. EPs that broke under earlier rules are not tested
+        again, but a copy of one is still a copy."""
+        layout = self._fingerprint(rec.ep_hash).layout or self._layouts.get(rec.ep_hash)
+        if layout is None:
+            try:
+                layout = self._layouts[rec.ep_hash] = layouts_of(self._tasks_of(rec).metas)
+            except OUTAGE as exc:
+                log.warning("no task layout of %s yet: %s", rec.ep_hash[:12], exc)
+        return layout
+
+    def _cross(self, rec: EPRecord, old: EPRecord, tasks: Callable[[], NoveltyTasks]) -> dict[str, Any]:
+        """How many of ``rec``'s tasks the solver of ``old`` gets right."""
+        layout = self._layout(old)
+        if layout is None:
+            raise SandboxError("the earlier EP's tasks are not available")
+        mine = tasks()
+        got = cross_solve(self._package(old.ep_hash), layout, mine.metas, mine.answers,
+                          self._package(rec.ep_hash).manifest.levels, metered(self.runner, self.cfg, "cross_s"))
+        solved = got["solved"] if got else 0
+        return {"solved": solved, "recipe": got["recipe"] if solved else None}
+
+    def _cross_all(self, rec: EPRecord, earlier: Iterable[EPRecord]) -> dict[str, dict[str, Any] | None]:
+        """``rec`` against every earlier EP whose tasks are laid out in a way that fits."""
+        layout = self._fingerprint(rec.ep_hash).layout
+        if layout is None or "cross_solve" not in self.cfg["a4"]:
+            return {}
+        out: dict[str, dict[str, Any] | None] = {}
+        todo = []
+        for old in earlier:
+            known = self._fingerprint(old.ep_hash).layout
+            if known is not None:
+                pair = old.ep_hash, rec.ep_hash
+                if pair not in self._fits:
+                    self._fits[pair] = bool(fits(known, layout, 1))
+                if not self._fits[pair]:
+                    continue
+            out[old.ep_hash] = rec.crossed.get(old.ep_hash)
+            if out[old.ep_hash] is None:
+                todo.append(old)
+        lock, made = threading.Lock(), []
+
+        def tasks() -> NoveltyTasks:
+            with lock:  # once for all, whether it works or not, and only if they are needed
+                if not made:
+                    try:
+                        made.append(self._tasks_of(rec))
+                    except OUTAGE as exc:
+                        made.append(exc)
+                if isinstance(made[0], Exception):
+                    raise made[0]
+                return made[0]
+
+        def one(old: EPRecord) -> None:
+            try:
+                if time.monotonic() > self._deadline:
+                    raise SandboxError("this step's time is up")
+                out[old.ep_hash] = self._cross(rec, old, tasks)
+            except OUTAGE as exc:
+                log.warning("cannot try the solver of %s on %s yet: %s", old.ep_hash[:12], rec.ep_hash[:12], exc)
+            except Exception:  # two strangers' packages: nothing in them may stop the weights
+                log.exception("the solver of %s cannot be tried on %s", old.ep_hash[:12], rec.ep_hash[:12])
+                out[old.ep_hash] = {"solved": 0, "recipe": None}
+
+        if todo:
+            with ThreadPoolExecutor(self.concurrency) as pool:
+                list(pool.map(one, todo))
+            rec.crossed |= {old.ep_hash: out[old.ep_hash] for old in todo}
+        return out
+
     def rank(self) -> None:
         """Decide A4 for every sound EP, in commit order.
 
@@ -441,12 +533,22 @@ class Validator:
         complete = True
         for rec in sorted((r for r in self.records.values() if r.sound), key=lambda r: (r.commit_block, r.ep_hash)):
             fp = self._fingerprint(rec.ep_hash)
+            crossed = self._cross_all(rec, earlier)
+            tasks = self.cfg["a4"]["centroid_prompts"]
+            same = {h for h, c in crossed.items() if c and share_kept(c["solved"], tasks, self.cfg) == 0}
             ancestors = [
                 old for old in earlier
                 if old.hotkey == rec.hotkey and self._breaks_of(old.ep_hash)
-                and compare(fp, self._fingerprint(old.ep_hash), zero)["n_calibrated"] == 0
+                and (old.ep_hash in same or compare(fp, self._fingerprint(old.ep_hash), zero)["n_calibrated"] == 0)
             ]
-            a4 = run_a4(None, fp, pool, self.cfg, exclude=[a.ep_hash for a in ancestors])
+            own = {a.ep_hash for a in ancestors}
+            a4 = run_a4(None, fp, pool, self.cfg, exclude=sorted(own))
+            add_to_novelty(a4, {h: c for h, c in crossed.items() if h not in own}, self.cfg)
+            if a4.passed and None in crossed.values():
+                complete = False
+                if not (rec.decided_block and rec.status in ("accepted", "broken")):  # not paid so far
+                    rec.status = "pending"
+                    continue
             if a4.passed:
                 inherited = [b for a in ancestors for b in self._breaks_of(a.ep_hash)]
                 replayed = self._replay_all(rec, inherited, if_slow=False)

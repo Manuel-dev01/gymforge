@@ -19,8 +19,15 @@ from gymforge.sandbox.base import SandboxError  # noqa: E402
 OPEN = "examples/regex-synthesis"  # several right answers: paid until 0.4.0
 
 
-def rules_0_4_0():
+def rules_0_5_0():
     cfg = copy.deepcopy(load_config())
+    cfg["config_version"] = "0.5.0"
+    del cfg["limits"]["cross_s"], cfg["a4"]["max_hidden_share"], cfg["a4"]["cross_solve"]
+    return cfg
+
+
+def rules_0_4_0():
+    cfg = rules_0_5_0()
     cfg["config_version"] = "0.4.0"
     del cfg["a0"]["answer_modes"]
     return cfg
@@ -48,6 +55,7 @@ def upgraded(net, **kw):
 
 def test_the_old_rules_are_on_file():
     assert PAST[config_digest(rules_0_4_0())] == "0.4.0"
+    assert PAST[config_digest(rules_0_5_0())] == "0.5.0"
     assert config_digest(load_config()) not in PAST, "config.yaml changed back, or PAST names the current rules"
 
 

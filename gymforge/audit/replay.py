@@ -9,7 +9,8 @@ instead of with chain events. Nothing published is believed without a check:
   packages      bytes match the committed hash; the code fingerprint is recomputed
   assay         a random sample is run again in the sandbox and must give the same
                 report, digest for digest (--all runs everything)
-  novelty       decided again for every EP, in commit order
+  novelty       decided again for every EP, in commit order; which earlier solvers had to be tried
+                follows from the packages, and what they solved is run again in the sample
   known breaks  which ones each EP had to withstand follows from the commit order
   re-tests      whose turn it was and the seeds follow from the epoch; results are
                 run again in the sample; none may be missing
@@ -365,7 +366,7 @@ class Auditor:
         mine._write(mine.dir / "fingerprints" / f"{rec.ep_hash}.json", raw)
         for key, value in panel_measures(report, mine.cfg).items():
             setattr(twin, key, value)
-        twin.sound, twin.withstood = True, dict(rec.withstood)
+        twin.sound, twin.withstood, twin.crossed = True, dict(rec.withstood), dict(rec.crossed)
         return True
 
     def _assay(self, mine: Validator, rec: EPRecord, sub: Submission, package: Package) -> None:
@@ -462,6 +463,19 @@ class Auditor:
         if self.runner is None or not (mine.dir / "breaks" / f"{b.claim_hash}.json").exists():
             raise SandboxError("cannot be replayed here")
         return replay(rec, b)
+
+    def _cross(self, mine: Validator, cross: Callable[..., dict[str, Any]], rec: EPRecord, old: EPRecord, tasks: Any) -> dict[str, Any]:
+        """Like _replay, for the solvers of earlier EPs."""
+        name, said = self._label(rec.ep_hash), self.published[rec.ep_hash].crossed
+        if old.ep_hash not in said:
+            self.out.add(FAIL, "solver:missing", name, f"nothing says whether the solver of {self._label(old.ep_hash)} was tried on it")
+        elif said[old.ep_hash] is None:
+            self.out.add(WARN, "solver:late", name, f"the solver of {self._label(old.ep_hash)} has not been tried on it yet")
+            rec.status = self.published[rec.ep_hash].status
+            raise SandboxError("the validator has not tried it either")
+        if self.runner is None:
+            raise SandboxError("cannot be tried here")
+        return cross(rec, old, tasks)
 
     # -- re-tests ------------------------------------------------------------
 
@@ -678,6 +692,7 @@ class Auditor:
                          fetch=lambda _: self._download(), beacon=self._signature)
         mine.cache = PublishedTranscripts(self.work / "panel_cache", self.source)
         mine._replay = functools.partial(self._replay, mine, mine._replay)
+        mine._cross = functools.partial(self._cross, mine, mine._cross)
 
         packages = {r.ep_hash: self._identify(mine, r, subs[r.ep_hash]) for r in records}
         earlier = {r.ep_hash for r in records if packages[r.ep_hash] and self._under_earlier_rules(r)}

@@ -16,6 +16,7 @@ DEFAULT_PATH = Path(__file__).with_name("config.yaml")
 # as such, see gymforge/audit/replay.py. Add the old ones whenever config.yaml changes.
 PAST = {
     "adda019dfd929c9c": "0.4.0", "dd27d5f2943f52b7": "0.4.0", "4095f329f570d38e": "0.4.0",
+    "e6c139e9a6a9b591": "0.5.0", "fc130726ebcac4b5": "0.5.0", "d516ba20f2ecbead": "0.5.0",
 }
 
 
