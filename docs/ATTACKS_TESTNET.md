@@ -18,7 +18,7 @@ The last one is the case Breakers exist for. Our automatic tests missed the hole
 ## Not tried, because they would get through
 
 - **A task with a hidden trick, and a wrong reference solution.** Only the language model panel catches these, and the testnet validators run without it.
-- **An existing task rewritten from scratch.** We have no defence that works; see the [threat model](THREAT_MODEL.md).
+- **An existing task rewritten from scratch.** Nothing stopped it when this ran. Since config 0.6.0 we try earlier solvers on new tasks, which catches some rewrites; see the [threat model](THREAT_MODEL.md).
 
 ## Check it yourself
 

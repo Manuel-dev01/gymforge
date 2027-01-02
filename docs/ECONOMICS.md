@@ -63,7 +63,7 @@ One case remains: an author who expects someone else to find the hole soon does 
 
 ## Many accounts
 
-Splitting work over several hotkeys gains nothing per package: the score depends on the package, and plain or disguised copies of your own work are rejected. A real rewrite isn't (see attacker 5 in the [threat model](THREAT_MODEL.md)), so a Smith can be paid twice for one idea. More accounts do raise the limit of three packages per epoch, at the price of one registration each. Three quarters of that price is locked as collateral. Our testnet settings also allow registration by proof of work, so there an attacker can pay with computing instead.
+Splitting work over several hotkeys gains nothing per package: the score depends on the package, and plain or disguised copies of your own work are rejected. A rewrite that stores its data in another way isn't (see attacker 5 in the [threat model](THREAT_MODEL.md)), so a Smith can be paid twice for one idea. More accounts do raise the limit of three packages per epoch, at the price of one registration each. Three quarters of that price is locked as collateral. Our testnet settings also allow registration by proof of work, so there an attacker can pay with computing instead.
 
 ## Where money could come from
 

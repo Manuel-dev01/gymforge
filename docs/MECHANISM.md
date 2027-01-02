@@ -25,7 +25,11 @@ The two groups are paid from separate pools, so finding holes stays worthwhile h
 | A1 Soundness | The reference answer passes on at least 99% of 64 tasks, and no kind of junk reply averages more than 2% |
 | A2 Learnability | Pass rates fall as levels rise. Strong models pass at least 25% somewhere, and at the top level not significantly more than 50% (11 of 16 can still pass) |
 | A3 Consensus | Strong models from different labs agree on an answer other than the reference in at most 10% of tasks (5–10% costs 70% of the score) |
-| A4 Novelty | It isn't a copy of an earlier package (the earliest commit has priority), and attacks that already broke other packages don't break it |
+| A4 Novelty | It isn't a copy of an earlier package (the earliest commit has priority), earlier solvers don't solve its tasks, its data isn't hidden, and attacks that already broke other packages don't break it |
+
+**Earlier solvers.** The validator gives the data of 32 of the new package's tasks to the `solve()` of each earlier one whose data has a fitting structure. Fields may have other names, another order or other containers. The old solver gets an empty prompt, and no field that holds the answer. If it gets at least half of the tasks right, the new package is refused as a copy. Between 10% and 50%, its novelty is at most the unsolved share. A Smith's own broken package doesn't count, so that it can be repaired. [How well this works](../experiments/cross_solve).
+
+**No hidden data.** `meta` must hold the data of the task as the prompt shows it. A package is refused if most of the data in `meta` isn't in the prompt (a seed, for example, or encoded text), or if most of the prompt's numbers aren't in `meta` in one piece. Both are measured in characters. Names of options and the answer don't count.
 
 The attacks tried in A4 are the latest 64 different ones, constants and programs, whose claims were committed before the package. Each is judged like a new claim against the package, by the rules under [Breaking](#breaking). A program that happens to solve the package's task therefore doesn't count against it. If such a claim is revealed or confirmed late, packages committed after it are checked again, and one already accepted can still be rejected. The report lists every attack tried.
 

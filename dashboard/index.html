@@ -32,6 +32,7 @@ p { margin: 4px 0 0; color: var(--ink-2); }
 .facts b { color: var(--ink); font-weight: 600; }
 .notice { margin-top: 16px; padding: 10px 14px; border: 1px solid var(--border); border-left: 3px solid var(--ink-2); background: var(--surface); border-radius: 6px; }
 .notice p { margin: 0; color: var(--ink); }
+a { color: var(--honest); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 20px 0 12px; }
 .card, .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; min-width: 0; }
 .tile span { display: block; font-size: 13px; color: var(--ink-2); }
@@ -256,7 +257,7 @@ function smithChart() {
 
 function bandChart() {
   const eps = D.eps.filter(e => e.band && e.status === "accepted").sort((a, b) => a.name.localeCompare(b.name));
-  if (!eps.length) return card("Difficulty", "No model panel has run yet, so pass rates are unknown.", el("div"));
+  if (!eps.length) return card("Difficulty", "This validator runs without the language model panel, so pass rates are unknown.", el("div"));
   const levels = Math.max(...eps.map(e => e.band.length)), W = 1080, L = 170, row = 20, T = 20, cell = (W - L) / levels, H = T + eps.length * row;
   const [box, root] = plot(W, H, "Strong-model pass rate by level");
   const bin = v => Math.min(6, Math.floor(v * 7));
@@ -297,6 +298,14 @@ function noveltyMap() {
     data: [["Environment", "Status", "Nearest", "Distance"], eps.map(e => [e.name, e.status, nameOf[e.nearest], e.nearest_distance.toFixed(2)])] });
 }
 
+function refused() {
+  const rows = D.eps.filter(e => e.status === "rejected").sort((a, b) => b.commit_block - a.commit_block);
+  if (!rows.length) return null;
+  const why = r => r.length > 3 ? `${r.slice(0, 2).join(", ")} and ${r.length - 2} more` : r.join(", ");
+  return card("Refused submissions", "Never paid. A1 is a checker that accepts junk, novelty and duplicate are copies, late_reveal came after the deadline.",
+    table(["Block", "Name", "Miner", "Reason"], rows.map(e => [e.commit_block, e.name || "never opened", who(e.hotkey), why(e.reasons)])), { wide: true });
+}
+
 function breakFeed() {
   const rows = [...D.breaks].sort((a, b) => b.commit_block - a.commit_block);
   const body = rows.length ? table(["Block", "Environment", "Breaker", "Type", "Result", "Works on"], rows.map(b => [
@@ -314,6 +323,8 @@ else {
     el("p", {}, "Verified environments for training language models: who built them, who broke them, and who gets paid."),
     el("div", { class: "facts" }, fact("Netuid", D.netuid), fact("Block", D.block.toLocaleString("en")), fact("Validator", short(D.validator)),
       fact("Rules", D.config_version), fact("Model panel", D.panel ? (D.panel.simulated ? "simulated" : D.panel.version) : "not running"))));
+  if (D.note) main.append(el("div", { class: "notice" }, el("p", {}, D.note + " ",
+    el("a", { href: "https://github.com/Manuel-dev01/gymforge" }, "Code"), " · ", el("a", { href: "validators/" }, "Raw data"))));
   if (G) main.append(el("div", { class: "notice" }, el("p", {}, "This is a recorded attack exercise" + (G.chain === "MockChain" ? " on an in-memory chain" : " on a local chain") +
     ". The sandbox, the checks and the random beacon are the real ones. The model panel is simulated by solver programs that read only the prompt.")));
   const tile = (label, value, hero) => el("div", { class: "tile" + (hero ? " hero" : "") }, el("span", {}, label), el("strong", {}, String(value)), hero ? el("span", {}, hero) : null);
@@ -326,7 +337,7 @@ else {
   main.append(el("div", { class: "grid" }, ...[
     G ? gauntletChart() : null, G ? attackerCard() : null,
     D.history.length > 1 ? poolChart() : null, ledger ? ledgerChart(ledger) : null,
-    D.history.length ? smithChart() : null, noveltyMap(), bandChart(), breakFeed(),
+    D.history.length ? smithChart() : null, noveltyMap(), bandChart(), breakFeed(), G ? null : refused(),
   ].filter(Boolean)));
 }
 </script>

@@ -42,7 +42,7 @@
 2. Reject what was revealed late. Fetch each new package (https only, with size limits) and check its hash. A wrong or missing file is tried five times.
 3. Take the seeds from drand, run the Assay, and save the report.
 4. Judge break claims on fresh seeds.
-5. Decide novelty for all packages again, in commit order, since a break can turn a copy into a patch. Try each confirmed break on the packages committed after its claim.
+5. Decide novelty for all packages again, in commit order, since a break can turn a copy into a patch. Let the solvers of earlier packages try each new one's tasks. Try each confirmed break on the packages committed after its claim.
 6. Re-test the accepted packages whose turn it is, if there is a model panel.
 7. Settle both pools, write the public state, and set weights once per epoch, in its last third.
 

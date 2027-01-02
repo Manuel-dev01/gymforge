@@ -22,7 +22,7 @@ Labs train LLMs with reinforcement learning, and that needs environments: a task
 | A1 Soundness | Does the reference answer pass, and do 40+ kinds of junk answer fail? | Live in the validator |
 | A2 Learnability | Does difficulty rise, within reach of real models? | In the validator, off by default. [Tried on five real models](docs/PANEL_FULL.md) |
 | A3 Consensus | Do strong models agree on a different answer from the reference? | In the validator, off by default. [Tried on five real models](docs/PANEL_FULL.md) |
-| A4 Novelty | Is it new, or a copy of an earlier package? | Live in the validator. Known gap: a full paraphrase is not caught |
+| A4 Novelty | Is it new, or a copy of an earlier package? | Live in the validator. Earlier solvers are tried on the new tasks. Known gap: a rewrite that stores its data in another way |
 | Breakers | Can anyone cheat it? | Live in the validator, paid on mechanism 1 |
 
 A2 and A3 need a panel of language models (`gymforge validator --panel http`). Until the panel is set up, reports state that these two stages did not run.
@@ -93,16 +93,16 @@ A Breaker submits a constant answer, or a program of at most 1 KB, that passes t
 
 | # | Attacker | Result | Stopped by |
 |---|---|---|---|
-| 1 | Checker that accepts anything | Stopped | A1: it paid 58 kinds of junk reply |
+| 1 | Checker that accepts anything | Stopped | A1: it paid 59 kinds of junk reply |
 | 2 | Tasks nobody can solve without a secret | Stopped, **with the model panel on** | A2: strong models never pass |
 | 3 | Reference solver that is often wrong | Stopped, **with the model panel on** | A3: the models agree on another answer |
 | 4 | Renamed copy of an honest environment | Stopped | A4: same code structure |
-| 5 | Same task, rewritten from scratch | **Not stopped** | Accepted, and earned 0.8 and 1.4 times the honest average in two runs |
+| 5 | Same task, rewritten from scratch | Stopped **since config 0.6.0, if its data has a similar structure** | A4: the original's solver solves its tasks |
 | 6 | Flood of 20 junk packages from 20 hotkeys | Stopped | A0, A1 and A4: all 20 rejected |
 | 7 | Author who breaks their own environment | Stopped | Payout cap: 88% less income over 60 days |
 | 8 | Validator that copies weights | Loses 24% when the miners change every two epochs | Commit-reveal: with it off, the copier loses nothing. Nor does it while weights stand still |
 
-No honest environment was rejected. We recorded it twice. Honest miners received 97% of the emission paid out while under attack both times, and 94.1% and 95.2% in the worst epoch, with attacker 5 in the pool. The runs differ by the luck of the random tasks, so our 95% target is met only some of the time. The clone's share depends on the size of the pool.
+No honest environment was rejected. In the latest recording, honest miners received 98.5% of the emission paid out while under attack, and 96.4% in the worst epoch. Our target is 95%. In the two recordings before it, attacker 5 was accepted and paid, and the worst epochs had 94.1% and 95.2%. We built the new test with attacker 5 in view, and [another rewrite still gets past it](experiments/cross_solve).
 
 What this does and doesn't show: the sandbox, the Assay and the random beacon are the real ones. The language models are simulated by [solver programs](tests/prompt_solvers.py) that read only the prompt. They aren't told which packages are dishonest, but they aren't language models. Attackers 1 to 7 ran on an in-memory chain.
 
@@ -113,7 +113,7 @@ What this does and doesn't show: the sandbox, the Assay and the random beacon ar
 - [Economics](docs/ECONOMICS.md): prices, break-even points, and possible revenue
 - [Architecture](docs/ARCHITECTURE.md): parts and data flow
 - [Attacks on the testnet](docs/ATTACKS_TESTNET.md): six attacks on our own live subnet, and how to audit the verdicts
-- Two defences against rewritten tasks that failed: [text embeddings](experiments/semantic_novelty) and [asking a language model](experiments/llm_novelty)
+- Defences against copied and rewritten tasks: [trying the original's solver](experiments/cross_solve), which we use, and two that failed: [text embeddings](experiments/semantic_novelty) and [asking a language model](experiments/llm_novelty)
 - [A bounty on the testnet](docs/BOUNTY_TESTNET.md): one bounty from posting to payout, with every transaction
 - [The panel on real models](docs/PANEL_FULL.md): five models on three environments. Before that, a [first check](docs/PANEL_TRIAL.md) with two models on six
 
@@ -152,7 +152,9 @@ def verify(task: dict, response: str) -> float: ...  # 0.0 to 1.0
 def solve(task: dict) -> str: ...                    # reference answer, never shown to models
 ```
 
-See the 30 packages in [`envs/`](envs) for examples, and run `gymforge assay <dir>` before you submit.
+`meta` must hold the data of the task as the prompt shows it: no seed, nothing encoded, every number in one piece. `solve` should work from `meta` alone. Then your own solver can expose copies of your work.
+
+See the 30 packages in [`envs/`](envs) for examples. Before you submit, run `gymforge assay <dir> --against envs`, which also looks for a copy of one of them.
 
 Or let a model write it. `gymforge forge` turns a [skill brief](gymforge/agents/skill_specs) into a package with any OpenAI-compatible model, runs the Assay in the sandbox, feeds the findings back, and saves only what passes. Set `GF_SMITH_BASE_URL`, `GF_SMITH_API_KEY` and `GF_SMITH_MODEL` first.
 
